@@ -5,41 +5,75 @@
  * @format
  */
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+import React, { useEffect, useCallback } from 'react';
+// Navigation and UI imports
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+import HomeScreen from './src/screens/HomeScreen';
+import AddExpenseScreen from './src/screens/AddExpenseScreen';
+import { useExpenseStore } from './src/store/expenseStore';
+import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 
-  return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
-  );
-}
+// Define navigation stack parameter types for type safety
+type RootStackParamList = {
+  Home: undefined;
+  AddExpense: undefined;
+};
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
+// Create a typed stack navigator
+const Stack = createStackNavigator<RootStackParamList>();
 
-  return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
-  );
-}
-
+// Styles for header button
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  headerButton: { marginRight: 16 },
+  headerButtonText: { color: '#007AFF', fontWeight: 'bold' },
 });
 
-export default App;
+// Header button component to navigate to AddExpense screen
+// Memoized to avoid unnecessary re-renders
+const HeaderAddButton = React.memo(({ navigation }: { navigation: any }) => {
+  // Handler for navigation
+  const handlePress = useCallback(() => {
+    navigation.navigate('AddExpense');
+  }, [navigation]);
+  return (
+    <TouchableOpacity onPress={handlePress} style={styles.headerButton}>
+      <Text style={styles.headerButtonText}>+ Add</Text>
+    </TouchableOpacity>
+  );
+});
+
+// Main navigator for the app
+function AppNavigator() {
+  // Zustand store: load expenses from AsyncStorage on mount
+  const loadExpenses = useExpenseStore((state: any) => state.loadExpenses);
+
+  useEffect(() => {
+    loadExpenses();
+  }, [loadExpenses]);
+
+  return (
+    <Stack.Navigator>
+      {/* Home screen with header button to add expenses */}
+      <Stack.Screen
+        name="Home"
+        component={HomeScreen}
+        options={({ navigation }: { navigation: any }) => ({
+          headerRight: () => <HeaderAddButton navigation={navigation} />,
+        })}
+      />
+      {/* AddExpense screen for adding new expenses */}
+      <Stack.Screen name="AddExpense" component={AddExpenseScreen} options={{ title: 'Add Expense' }} />
+    </Stack.Navigator>
+  );
+}
+
+// App entry point: wraps navigation and state providers
+export default function App() {
+  return (
+    <NavigationContainer>
+      <AppNavigator />
+    </NavigationContainer>
+  );
+}
