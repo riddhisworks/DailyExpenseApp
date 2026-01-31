@@ -1,4 +1,5 @@
-// Expense type definition for daily expense tracker
+export type TransactionType = 'expense' | 'income';
+
 export type Expense = {
   id: string;
   amount: number;
@@ -6,4 +7,5 @@ export type Expense = {
   note?: string;
   createdAt: number;
   source?: 'manual' | 'text' | 'voice';
+  type?: TransactionType;
 };

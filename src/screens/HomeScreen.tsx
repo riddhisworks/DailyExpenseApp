@@ -24,6 +24,7 @@ const ExpenseItem = ({ item, onPress, onLongPress, index }: {
 }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
+  const isIncome = item.type === 'income';
 
   useEffect(() => {
     Animated.parallel([
@@ -53,7 +54,9 @@ const ExpenseItem = ({ item, onPress, onLongPress, index }: {
       >
         <Text style={styles.category}>{item.category}</Text>
         {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
-        <Text style={styles.amount}>₹{item.amount.toFixed(2)}</Text>
+        <Text style={[styles.amount, isIncome && styles.incomeAmount]}>
+          {isIncome ? '+' : ''}₹{item.amount.toFixed(2)}
+        </Text>
       </TouchableOpacity>
     </Animated.View>
   );
@@ -208,6 +211,7 @@ const styles = StyleSheet.create({
   category: { fontWeight: 'bold', fontSize: 16, minWidth: 80 },
   note: { flex: 1, marginLeft: 8, color: '#666' },
   amount: { fontWeight: 'bold', color: '#007AFF', fontSize: 16, marginLeft: 8 },
+  incomeAmount: { color: '#34C759' },
   empty: { textAlign: 'center', color: '#aaa', marginTop: 32, fontSize: 16 },
   fab: {
     position: 'absolute',
