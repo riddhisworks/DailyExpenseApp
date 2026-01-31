@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Switch, Alert, TouchableOpacity } from 'react-native';
 import { useExpenseStore } from '../store/expenseStore';
-
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../../App';
 
 const APP_VERSION =  '1.0.0';
 
 export default function SettingsScreen() {
   const clearAllExpenses = useExpenseStore((s) => s.clearAllExpenses);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
 
@@ -23,6 +26,14 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.container}>
+      <Text style={styles.section}>REPORTS</Text>
+      <TouchableOpacity 
+        style={[styles.button, styles.summaryButton]} 
+        onPress={() => navigation.navigate('Summary')}
+      >
+        <Text style={[styles.buttonText, styles.summaryButtonText]}>📊 View Monthly Summary</Text>
+      </TouchableOpacity>
+
       <Text style={styles.section}>DATA</Text>
       <TouchableOpacity style={styles.button} onPress={handleClear}>
         <Text style={styles.buttonText}>Clear all expenses</Text>
@@ -77,10 +88,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
+  summaryButton: {
+    backgroundColor: '#007AFF',
+  },
   buttonText: {
     color: '#fff',
     fontWeight: '600',
     fontSize: 16,
+  },
+  summaryButtonText: {
+    color: '#fff',
   },
   row: {
     flexDirection: 'row',
