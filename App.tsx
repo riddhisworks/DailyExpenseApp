@@ -1,10 +1,22 @@
 /**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
+ * Daily Expense Tracker App
+ * 
+ * Purpose: Simple, offline-first expense tracking application
+ * 
+ * Architecture:
+ * - React Native CLI (TypeScript)
+ * - Zustand for state management
+ * - AsyncStorage for local persistence
+ * - React Navigation for screens
+ * - Notifee for local push notifications
+ * 
+ * Features:
+ * - Add/edit/delete expenses
+ * - Monthly summary reports
+ * - Daily reminder notifications (optional)
+ * - Offline-first (no backend, no login)
+ * - Privacy-focused (no analytics, no tracking)
  */
-
 
 import React, { useEffect, useCallback } from 'react';
 // Navigation and UI imports
@@ -18,6 +30,7 @@ import SummaryScreen from './src/screens/SummaryScreen';
 import HeaderSettingsButton from './src/screens/HeaderSettingsButton';
 import { useExpenseStore } from './src/store/expenseStore';
 import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { notificationService } from './src/services/notificationService';
 
 // Define navigation stack parameter types for type safety
 import { Expense } from './src/types/expense';
@@ -70,12 +83,26 @@ const HeaderSummaryButton = React.memo(
 
 // Main navigator for the app
 function AppNavigator() {
-  // Zustand store: load expenses from AsyncStorage on mount
+  // Load persisted data from AsyncStorage on app start
   const loadExpenses = useExpenseStore((state) => state.loadExpenses);
+  const reminderEnabled = useExpenseStore((state) => state.reminderEnabled);
+  const reminderTime = useExpenseStore((state) => state.reminderTime);
 
+  // Initialize: Load expenses and settings from AsyncStorage
   useEffect(() => {
     loadExpenses();
   }, [loadExpenses]);
+
+  /**
+   * Reschedule daily reminder on app restart
+   * Ensures notification persists across app restarts and device reboots
+   * Only schedules if reminder was previously enabled by user
+   */
+  useEffect(() => {
+    if (reminderEnabled) {
+      notificationService.scheduleDailyReminder(reminderTime.hour, reminderTime.minute);
+    }
+  }, [reminderEnabled, reminderTime]);
 
   return (
     <Stack.Navigator>
