@@ -1,20 +1,42 @@
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert, Animated, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { useExpenseStore } from '../store/expenseStore';
 import { Expense } from '../types/expense';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../App';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+const isSameDate = (date1: number, date2: Date): boolean => {
+  const d1 = new Date(date1);
+  return (
+    d1.getFullYear() === date2.getFullYear() &&
+    d1.getMonth() === date2.getMonth() &&
+    d1.getDate() === date2.getDate()
+  );
+};
 
-// Calculate start of today for filtering
-const today = new Date();
-const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+const formatDateHeader = (date: Date): string => {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  
+  if (isSameDate(date.getTime(), today)) return 'Today';
+  if (isSameDate(date.getTime(), yesterday)) return 'Yesterday';
+  
+  const options: Intl.DateTimeFormatOptions = { 
+    weekday: 'short', 
+    month: 'short', 
+    day: 'numeric', 
+    year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined 
+  };
+  return date.toLocaleDateString('en-US', options);
+};
 
 const ExpenseItem = ({ item, onPress, onLongPress, index }: { 
   item: Expense; 
@@ -122,14 +144,45 @@ export default function HomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const totalAnim = useRef(new Animated.Value(1)).current;
   const prevTotal = useRef(0);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const todayExpenses = expenses
-    .filter((e) => e.createdAt >= startOfDay)
+  const filteredExpenses = expenses
+    .filter((e) => isSameDate(e.createdAt, selectedDate))
     .sort((a, b) => b.createdAt - a.createdAt);
-  const totalToday = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
+  
+  const totalIncome = filteredExpenses
+    .filter((e) => e.type === 'income')
+    .reduce((sum, e) => sum + e.amount, 0);
+  const totalExpenses = filteredExpenses
+    .filter((e) => e.type !== 'income')
+    .reduce((sum, e) => sum + e.amount, 0);
+  const netTotal = totalIncome - totalExpenses;
+
+  const handleDateChange = (event: any, date?: Date) => {
+    setShowDatePicker(Platform.OS === 'ios');
+    if (event.type === 'set' && date) {
+      setSelectedDate(date);
+    }
+  };
+
+  const goToPreviousDay = () => {
+    const newDate = new Date(selectedDate);
+    newDate.setDate(newDate.getDate() - 1);
+    setSelectedDate(newDate);
+  };
+
+  const goToNextDay = () => {
+    const today = new Date();
+    const newDate = new Date(selectedDate);
+    newDate.setDate(newDate.getDate() + 1);
+    if (newDate <= today) {
+      setSelectedDate(newDate);
+    }
+  };
 
   useEffect(() => {
-    if (prevTotal.current !== totalToday && prevTotal.current > 0) {
+    if (prevTotal.current !== netTotal && prevTotal.current > 0) {
       Animated.sequence([
         Animated.timing(totalAnim, {
           toValue: 1.08,
@@ -143,8 +196,8 @@ export default function HomeScreen() {
         }),
       ]).start();
     }
-    prevTotal.current = totalToday;
-  }, [totalToday]);
+    prevTotal.current = netTotal;
+  }, [netTotal]);
 
   const handlePress = (item: Expense) => {
     navigation.navigate('AddExpense', { expense: item });
@@ -171,11 +224,44 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Daily Expense Tracker</Text>
-      <Animated.Text style={[styles.total, { transform: [{ scale: totalAnim }] }]}>
-        Total Spent Today: ₹{totalToday.toFixed(2)}
-      </Animated.Text>
+      <View style={styles.dateSelector}>
+        <TouchableOpacity onPress={goToPreviousDay} style={styles.dateArrow}>
+          <Text style={styles.dateArrowText}>‹</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setShowDatePicker(true)} style={styles.dateButton}>
+          <Text style={styles.dateText}>{formatDateHeader(selectedDate)}</Text>
+          <Text style={styles.calendarIcon}>📅</Text>
+        </TouchableOpacity>
+        <TouchableOpacity 
+          onPress={goToNextDay} 
+          style={[styles.dateArrow, isSameDate(selectedDate.getTime(), new Date()) && styles.dateArrowDisabled]}
+          disabled={isSameDate(selectedDate.getTime(), new Date())}
+        >
+          <Text style={[styles.dateArrowText, isSameDate(selectedDate.getTime(), new Date()) && styles.dateArrowTextDisabled]}>›</Text>
+        </TouchableOpacity>
+      </View>
+      {showDatePicker && (
+        <DateTimePicker
+          value={selectedDate}
+          mode="date"
+          display="default"
+          onChange={handleDateChange}
+          maximumDate={new Date()}
+        />
+      )}
+      <View style={styles.totalsContainer}>
+        {totalIncome > 0 && (
+          <Text style={styles.income}>Income: +₹{totalIncome.toFixed(2)}</Text>
+        )}
+        {totalExpenses > 0 && (
+          <Text style={styles.expense}>Expenses: ₹{totalExpenses.toFixed(2)}</Text>
+        )}
+        <Animated.Text style={[styles.total, { transform: [{ scale: totalAnim }] }]}>
+          Net: ₹{netTotal.toFixed(2)}
+        </Animated.Text>
+      </View>
       <FlatList
-        data={todayExpenses}
+        data={filteredExpenses}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (
           <ExpenseItem
@@ -186,7 +272,7 @@ export default function HomeScreen() {
           />
         )}
         ListEmptyComponent={<EmptyState />}
-        contentContainerStyle={todayExpenses.length === 0 ? { flex: 1, justifyContent: 'center' } : undefined}
+        contentContainerStyle={filteredExpenses.length === 0 ? { flex: 1, justifyContent: 'center' } : undefined}
       />
       <FloatingAddButton onPress={() => navigation.navigate('AddExpense' as never)} />
     </View>
@@ -196,7 +282,68 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, backgroundColor: '#fff' },
   title: { fontSize: 24, fontWeight: 'bold', marginBottom: 12, textAlign: 'center' },
-  total: { fontSize: 18, marginBottom: 16, textAlign: 'center', color: '#333' },
+  dateSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+    gap: 8,
+  },
+  dateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0f0f0',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    gap: 8,
+  },
+  dateText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  calendarIcon: {
+    fontSize: 16,
+  },
+  dateArrow: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#f0f0f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateArrowDisabled: {
+    backgroundColor: '#f8f8f8',
+  },
+  dateArrowText: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#007AFF',
+  },
+  dateArrowTextDisabled: {
+    color: '#ccc',
+  },
+  totalsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 12,
+    paddingVertical: 8,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+  },
+  income: {
+    fontSize: 14,
+    color: '#34C759',
+    fontWeight: '600',
+  },
+  expense: {
+    fontSize: 14,
+    color: '#007AFF',
+    fontWeight: '600',
+  },
+  total: { fontSize: 16, fontWeight: 'bold', color: '#222' },
   item: {
     flexDirection: 'row',
     justifyContent: 'space-between',
