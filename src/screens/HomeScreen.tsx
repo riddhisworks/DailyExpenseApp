@@ -1,36 +1,152 @@
 
-import React from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import React, { useRef, useEffect } from 'react';
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert, Animated, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { useExpenseStore } from '../store/expenseStore';
 import { Expense } from '../types/expense';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../App';
 
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 
 // Calculate start of today for filtering
 const today = new Date();
 const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
 
-// HomeScreen: shows today's total and list of expenses
+const ExpenseItem = ({ item, onPress, onLongPress, index }: { 
+  item: Expense; 
+  onPress: () => void; 
+  onLongPress: () => void; 
+  index: number;
+}) => {
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 300,
+        delay: index * 50,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        delay: index * 50,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
+
+  return (
+    <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+      <TouchableOpacity
+        style={styles.item}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        delayLongPress={350}
+        activeOpacity={0.7}
+      >
+        <Text style={styles.category}>{item.category}</Text>
+        {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
+        <Text style={styles.amount}>₹{item.amount.toFixed(2)}</Text>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
+
+const EmptyState = () => {
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 400,
+      delay: 200,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  return (
+    <Animated.View style={{ opacity: fadeAnim }}>
+      <Text style={styles.empty}>No expenses yet. Tap + to add your first!</Text>
+    </Animated.View>
+  );
+};
+
+const FloatingAddButton = ({ onPress }: { onPress: () => void }) => {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.9,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 3,
+      tension: 40,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        accessibilityLabel="Add Expense"
+        activeOpacity={1}
+      >
+        <Text style={styles.fabText}>＋</Text>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
 
 export default function HomeScreen() {
   const expenses = useExpenseStore((state) => state.expenses);
   const deleteExpense = useExpenseStore((state) => state.deleteExpense);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const totalAnim = useRef(new Animated.Value(1)).current;
+  const prevTotal = useRef(0);
 
-  // Filter and sort: latest first
   const todayExpenses = expenses
     .filter((e) => e.createdAt >= startOfDay)
     .sort((a, b) => b.createdAt - a.createdAt);
   const totalToday = todayExpenses.reduce((sum, e) => sum + e.amount, 0);
 
-  // Tap handler for edit
+  useEffect(() => {
+    if (prevTotal.current !== totalToday && prevTotal.current > 0) {
+      Animated.sequence([
+        Animated.timing(totalAnim, {
+          toValue: 1.08,
+          duration: 150,
+          useNativeDriver: true,
+        }),
+        Animated.timing(totalAnim, {
+          toValue: 1,
+          duration: 150,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+    prevTotal.current = totalToday;
+  }, [totalToday]);
+
   const handlePress = (item: Expense) => {
     navigation.navigate('AddExpense', { expense: item });
   };
 
-  // Long press handler for delete
   const handleLongPress = (item: Expense) => {
     Alert.alert(
       'Delete this expense?',
@@ -40,7 +156,10 @@ export default function HomeScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => deleteExpense(item.id),
+          onPress: () => {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            deleteExpense(item.id);
+          },
         },
       ]
     );
@@ -49,37 +168,24 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>Daily Expense Tracker</Text>
-      <Text style={styles.total}>Total Spent Today: ₹{totalToday.toFixed(2)}</Text>
+      <Animated.Text style={[styles.total, { transform: [{ scale: totalAnim }] }]}>
+        Total Spent Today: ₹{totalToday.toFixed(2)}
+      </Animated.Text>
       <FlatList
         data={todayExpenses}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.item}
+        renderItem={({ item, index }) => (
+          <ExpenseItem
+            item={item}
+            index={index}
             onPress={() => handlePress(item)}
             onLongPress={() => handleLongPress(item)}
-            delayLongPress={350}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.category}>{item.category}</Text>
-            {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
-            <Text style={styles.amount}>₹{item.amount.toFixed(2)}</Text>
-          </TouchableOpacity>
+          />
         )}
-        ListEmptyComponent={
-          <Text style={styles.empty}>No expenses yet. Tap + to add your first!</Text>
-        }
+        ListEmptyComponent={<EmptyState />}
         contentContainerStyle={todayExpenses.length === 0 ? { flex: 1, justifyContent: 'center' } : undefined}
       />
-      {/* Floating Add button */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => navigation.navigate('AddExpense' as never)}
-        accessibilityLabel="Add Expense"
-        activeOpacity={0.85}
-      >
-        <Text style={styles.fabText}>＋</Text>
-      </TouchableOpacity>
+      <FloatingAddButton onPress={() => navigation.navigate('AddExpense' as never)} />
     </View>
   );
 }

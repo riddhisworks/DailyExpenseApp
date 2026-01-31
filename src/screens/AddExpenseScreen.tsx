@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, Animated } from 'react-native';
 import { useExpenseStore } from '../store/expenseStore';
 import { Expense } from '../types/expense';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -10,7 +10,43 @@ import { RootStackParamList } from '../../App';
 // Predefined categories for selection
 const categories = ['Food', 'Transport', 'Shopping', 'Bills', 'Other'];
 
-// AddExpenseScreen: form to add or edit an expense
+const SaveButton = ({ onPress, disabled, isEditMode }: { onPress: () => void; disabled: boolean; isEditMode: boolean }) => {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 0.95,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 3,
+      tension: 40,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  return (
+    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+      <TouchableOpacity
+        style={[styles.saveButton, disabled && styles.saveButtonDisabled]}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
+        activeOpacity={1}
+      >
+        <Text style={styles.saveButtonText}>
+          {disabled ? 'Saving...' : isEditMode ? 'Update' : 'Save'}
+        </Text>
+      </TouchableOpacity>
+    </Animated.View>
+  );
+};
+
 export default function AddExpenseScreen() {
   const addExpense = useExpenseStore((state) => state.addExpense);
   const updateExpense = useExpenseStore((state) => state.updateExpense);
@@ -28,20 +64,39 @@ export default function AddExpenseScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amountRef = useRef<TextInput>(null);
+  const focusAnim = useRef(new Animated.Value(0)).current;
 
-  // Auto-focus amount input on mount
   useEffect(() => {
     amountRef.current?.focus();
   }, []);
 
-  // Remember last used category
   useEffect(() => {
     if (lastCategory && categories.includes(lastCategory)) {
       setCategory(lastCategory);
     }
   }, [lastCategory]);
 
-  // Inline validation
+  const handleAmountFocus = () => {
+    Animated.timing(focusAnim, {
+      toValue: 1,
+      duration: 200,
+      useNativeDriver: false,
+    }).start();
+  };
+
+  const handleAmountBlur = () => {
+    Animated.timing(focusAnim, {
+      toValue: 0,
+      duration: 200,
+      useNativeDriver: false,
+    }).start();
+  };
+
+  const borderColor = focusAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['#ccc', '#007AFF'],
+  });
+
   const validate = () => {
     const amt = parseFloat(amount);
     if (!amount.trim()) return 'Amount is required';
@@ -85,17 +140,21 @@ export default function AddExpenseScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{isEditMode ? 'Edit Expense' : 'Add Expense'}</Text>
-      <TextInput
-        ref={amountRef}
-        style={styles.input}
-        placeholder="Amount"
-        keyboardType="numeric"
-        value={amount}
-        onChangeText={setAmount}
-        editable={!saving}
-        returnKeyType="done"
-        onSubmitEditing={handleSubmit}
-      />
+      <Animated.View style={[styles.inputContainer, { borderColor }]}>
+        <TextInput
+          ref={amountRef}
+          style={styles.input}
+          placeholder="Amount"
+          keyboardType="numeric"
+          value={amount}
+          onChangeText={setAmount}
+          onFocus={handleAmountFocus}
+          onBlur={handleAmountBlur}
+          editable={!saving}
+          returnKeyType="done"
+          onSubmitEditing={handleSubmit}
+        />
+      </Animated.View>
       {error && <Text style={styles.error}>{error}</Text>}
       <Text style={styles.label}>Category</Text>
       <View style={styles.categoryRow}>
@@ -127,7 +186,7 @@ export default function AddExpenseScreen() {
         onChangeText={setNote}
         editable={!saving}
       />
-      <Button title={saving ? 'Saving...' : 'Save'} onPress={handleSubmit} disabled={saving} />
+      <SaveButton onPress={handleSubmit} disabled={saving} isEditMode={isEditMode} />
     </View>
   );
 }
@@ -135,7 +194,15 @@ export default function AddExpenseScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 16, backgroundColor: '#fff' },
   title: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
-  input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 6, padding: 10, marginBottom: 12 },
+  inputContainer: {
+    borderWidth: 2,
+    borderRadius: 6,
+    marginBottom: 12,
+  },
+  input: { 
+    padding: 10,
+    fontSize: 16,
+  },
   label: { fontWeight: 'bold', marginBottom: 8 },
   categoryRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12, gap: 8 },
   categoryButton: {
@@ -157,6 +224,21 @@ const styles = StyleSheet.create({
   },
   categoryButtonTextSelected: {
     color: '#fff',
+  },
+  saveButton: {
+    backgroundColor: '#007AFF',
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  saveButtonDisabled: {
+    backgroundColor: '#b0d4ff',
+  },
+  saveButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
   },
   error: { color: '#f44', marginBottom: 8, textAlign: 'center' },
 });
