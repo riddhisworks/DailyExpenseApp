@@ -1,0 +1,35 @@
+#!/bin/bash
+
+# Pre-commit hook to prevent committing secrets
+
+echo "🔍 Running pre-commit checks..."
+
+# Check for common secret patterns
+if git diff --cached --name-only | xargs grep -E 'ANDROID_KEYSTORE_PASSWORD|API_KEY|SECRET|PASSWORD|Bearer.*[A-Za-z0-9]{20,}' 2>/dev/null; then
+  echo "❌ ERROR: Potential secret detected in commit!"
+  echo "Please review your changes and remove any sensitive data."
+  echo "If this is a false positive, you can bypass with: git commit --no-verify"
+  exit 1
+fi
+
+# Check for keystore files
+if git diff --cached --name-only | grep -E '\.(keystore|jks|p12)$'; then
+  echo "❌ ERROR: Keystore file detected in commit!"
+  echo "Never commit keystore files to version control."
+  exit 1
+fi
+
+# Check for large files (>5MB)
+MAX_SIZE=5242880 # 5MB in bytes
+for file in $(git diff --cached --name-only); do
+  if [ -f "$file" ]; then
+    size=$(wc -c < "$file" 2>/dev/null || echo 0)
+    if [ "$size" -gt "$MAX_SIZE" ]; then
+      echo "⚠️  WARNING: Large file detected: $file ($(($size / 1024 / 1024))MB)"
+      echo "Consider using Git LFS or adding to .gitignore"
+    fi
+  fi
+done
+
+echo "✅ Pre-commit checks passed!"
+exit 0

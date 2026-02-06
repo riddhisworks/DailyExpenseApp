@@ -1,0 +1,186 @@
+name: CD - Production Deployment
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  require-approval:
+    name: 🔐 Require Manual Approval
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://play.google.com/store/apps/details?id=com.riddhi.spendary
+
+    steps:
+      - name: ✅ Approval Required
+        run: echo "Production deployment approved for ${{ github.ref_name }}"
+
+  deploy-android-production:
+    name: 🤖 Deploy Android to Production
+    needs: require-approval
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: ☕ Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: 💎 Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+          working-directory: android
+
+      - name: 📚 Install dependencies
+        run: npm ci
+
+      - name: 🔐 Decode Android Keystore
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+
+      - name: 🔐 Create key.properties
+        run: |
+          cat > android/key.properties << EOF
+          storeFile=release.keystore
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+
+      - name: 🔐 Decode Google Play Service Account
+        run: |
+          echo "${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT }}" | base64 -d > android/fastlane/google-play-service-account.json
+
+      - name: 🚀 Deploy to Play Store (Production)
+        working-directory: android
+        run: bundle exec fastlane production
+        env:
+          SUPPLY_JSON_KEY: fastlane/google-play-service-account.json
+
+      - name: 📦 Upload production AAB artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: production-aab-${{ github.ref_name }}
+          path: android/app/build/outputs/bundle/release/*.aab
+          retention-days: 90
+
+      - name: 🧹 Cleanup secrets
+        if: always()
+        run: |
+          rm -f android/app/release.keystore
+          rm -f android/key.properties
+          rm -f android/fastlane/google-play-service-account.json
+
+  create-github-release:
+    name: 📝 Create GitHub Release
+    needs: [deploy-android-production]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 📝 Generate changelog
+        id: changelog
+        run: |
+          CHANGELOG=$(git log $(git describe --tags --abbrev=0 HEAD^)..HEAD --pretty=format:"- %s (%h)" --no-merges || echo "Initial release")
+          echo "changelog<<EOF" >> $GITHUB_OUTPUT
+          echo "$CHANGELOG" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: 📦 Download Android artifact
+        uses: actions/download-artifact@v3
+        with:
+          name: production-aab-${{ github.ref_name }}
+          path: ./artifacts/android
+
+      - name: 📝 Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          name: Release ${{ github.ref_name }}
+          body: |
+            ## What's Changed
+            
+            ${{ steps.changelog.outputs.changelog }}
+            
+            ## Deployment Status
+            
+            - ✅ Android: Published to Google Play Store
+            
+            ## Installation
+            
+            - **Android**: [Play Store](https://play.google.com/store/apps/details?id=com.riddhi.spendary)
+          files: |
+            ./artifacts/android/*.aab
+          draft: false
+          prerelease: false
+
+  notify-production-success:
+    name: 📢 Notify Production Deployment
+    needs: [create-github-release]
+    runs-on: ubuntu-latest
+    if: success()
+
+    steps:
+      - name: 📢 Send Slack notification
+        if: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
+        uses: slackapi/slack-github-action@v1
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          payload: |
+            {
+              "text": "🎉 PRODUCTION DEPLOYMENT SUCCESSFUL!",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Spendary Production Deployed* 🎉\n\n*Version:* ${{ github.ref_name }}\n*Android:* Play Store\n*Release Notes:* https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}"
+                  }
+                }
+              ]
+            }
+
+  notify-production-failure:
+    name: 📢 Notify Production Failure
+    needs: [deploy-android-production]
+    runs-on: ubuntu-latest
+    if: failure()
+
+    steps:
+      - name: 📢 Send Slack alert
+        if: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
+        uses: slackapi/slack-github-action@v1
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          payload: |
+            {
+              "text": "🚨 PRODUCTION DEPLOYMENT FAILED!",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Production Deployment Failed* 🚨\n\n*Version:* ${{ github.ref_name }}\n*Check Logs:* https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}\n\nImmediate action required!"
+                  }
+                }
+              ]
+            }

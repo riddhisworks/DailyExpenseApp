@@ -1,0 +1,18 @@
+# Code Owners - Require review from these users
+
+# Default owner for everything
+* @your-username
+
+# Android specific
+/android/ @your-username
+
+# iOS specific
+/ios/ @your-username
+
+# CI/CD workflows
+/.github/workflows/ @your-username
+
+# Important config files
+/package.json @your-username
+/tsconfig.json @your-username
+/.gitignore @your-username

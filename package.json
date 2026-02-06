@@ -1,6 +1,6 @@
 {
-  "name": "DailyExpenseApp",
-  "version": "0.0.1",
+  "name": "Spendary",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -19,6 +19,7 @@
     "@react-navigation/native-stack": "^7.9.0",
     "react": "19.2.0",
     "react-native": "0.83.1",
+    "react-native-pager-view": "^8.0.0",
     "react-native-safe-area-context": "^5.6.2",
     "react-native-screens": "^4.20.0",
     "zustand": "^5.0.9"

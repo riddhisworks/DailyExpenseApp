@@ -1,0 +1,106 @@
+name: CD - Staging Deployment
+
+on:
+  push:
+    branches:
+      - develop
+
+concurrency:
+  group: cd-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy-android-staging:
+    name: 🤖 Deploy Android to Internal Testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: 📥 Checkout code
+        uses: actions/checkout@v4
+
+      - name: 📦 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: ☕ Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: 💎 Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.2'
+          bundler-cache: true
+          working-directory: android
+
+      - name: 📚 Install dependencies
+        run: npm ci
+
+      - name: 🔐 Decode Android Keystore
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+
+      - name: 🔐 Create key.properties
+        run: |
+          cat > android/key.properties << EOF
+          storeFile=release.keystore
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+
+      - name: 🔐 Decode Google Play Service Account
+        run: |
+          echo "${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT }}" | base64 -d > android/fastlane/google-play-service-account.json
+
+      - name: 🚀 Deploy to Play Console (Internal)
+        working-directory: android
+        run: bundle exec fastlane beta
+        env:
+          SUPPLY_JSON_KEY: fastlane/google-play-service-account.json
+
+      - name: 📦 Upload AAB artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: staging-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          retention-days: 30
+
+      - name: 🧹 Cleanup secrets
+        if: always()
+        run: |
+          rm -f android/app/release.keystore
+          rm -f android/key.properties
+          rm -f android/fastlane/google-play-service-account.json
+
+  notify-staging-success:
+    name: 📢 Notify Staging Deployment
+    needs: [deploy-android-staging]
+    runs-on: ubuntu-latest
+    if: success()
+
+    steps:
+      - name: 📢 Send Slack notification
+        if: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
+        uses: slackapi/slack-github-action@v1
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          payload: |
+            {
+              "text": "✅ Staging deployment successful!",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Spendary Staging Deployed* ✅\n\n*Android:* Internal Testing\n*Branch:* develop\n*Commit:* ${{ github.sha }}"
+                  }
+                }
+              ]
+            }

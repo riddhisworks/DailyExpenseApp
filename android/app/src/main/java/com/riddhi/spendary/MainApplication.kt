@@ -1,4 +1,4 @@
-package com.dailyexpenseapp
+package com.riddhi.spendary
 
 import android.app.Application
 import com.facebook.react.PackageList

@@ -18,15 +18,18 @@
  * - Privacy-focused (no analytics, no tracking)
  */
 
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 // Navigation and UI imports
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import HomeScreen from './src/screens/HomeScreen';
 import AddExpenseScreen from './src/screens/AddExpenseScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
+import SplashScreen from './src/screens/SplashScreen';
+import OnboardingScreen from './src/screens/OnboardingScreen';
 import HeaderSettingsButton from './src/screens/HeaderSettingsButton';
 import { useExpenseStore } from './src/store/expenseStore';
 import { TouchableOpacity, Text, StyleSheet } from 'react-native';
@@ -131,6 +134,39 @@ function AppNavigator() {
 
 // App entry point: wraps navigation and state providers
 export default function App() {
+  const [isLoading, setIsLoading] = useState(true);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    const checkOnboarding = async () => {
+      try {
+        const hasSeenOnboarding = await AsyncStorage.getItem('hasSeenOnboarding');
+        // Show splash for 2 seconds
+        setTimeout(() => {
+          setShowOnboarding(hasSeenOnboarding !== 'true');
+          setIsLoading(false);
+        }, 2000);
+      } catch (error) {
+        console.error('Error checking onboarding status:', error);
+        setIsLoading(false);
+      }
+    };
+
+    checkOnboarding();
+  }, []);
+
+  const handleOnboardingComplete = () => {
+    setShowOnboarding(false);
+  };
+
+  if (isLoading) {
+    return <SplashScreen />;
+  }
+
+  if (showOnboarding) {
+    return <OnboardingScreen onComplete={handleOnboardingComplete} />;
+  }
+
   return (
     <NavigationContainer>
       <AppNavigator />

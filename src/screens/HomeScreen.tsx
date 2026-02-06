@@ -1,12 +1,13 @@
 
 import React, { useRef, useEffect, useState } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert, Animated, LayoutAnimation, Platform, UIManager } from 'react-native';
+import { View, Text, FlatList, StyleSheet, TouchableOpacity, Animated, LayoutAnimation, Platform, UIManager, Alert } from 'react-native';
 import { useExpenseStore } from '../store/expenseStore';
 import { Expense } from '../types/expense';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../App';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import SwipeableExpenseItem from '../components/SwipeableExpenseItem';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -199,14 +200,14 @@ export default function HomeScreen() {
     prevTotal.current = netTotal;
   }, [netTotal]);
 
-  const handlePress = (item: Expense) => {
+  const handleEdit = (item: Expense) => {
     navigation.navigate('AddExpense', { expense: item });
   };
 
-  const handleLongPress = (item: Expense) => {
+  const handleDelete = (item: Expense) => {
     Alert.alert(
       'Delete this expense?',
-      undefined,
+      `${item.category} - ₹${item.amount.toFixed(2)}`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -264,11 +265,11 @@ export default function HomeScreen() {
         data={filteredExpenses}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (
-          <ExpenseItem
+          <SwipeableExpenseItem
             item={item}
             index={index}
-            onPress={() => handlePress(item)}
-            onLongPress={() => handleLongPress(item)}
+            onEdit={() => handleEdit(item)}
+            onDelete={() => handleDelete(item)}
           />
         )}
         ListEmptyComponent={<EmptyState />}

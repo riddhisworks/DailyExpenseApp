@@ -66,6 +66,27 @@ yarn-error.log
 # testing
 /coverage
 
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# CI/CD secrets
+android/fastlane/google-play-service-account.json
+android/key.properties
+android/app/release.keystore
+ios/fastlane/AuthKey_*.p8
+ios/fastlane/AppStoreAuthKey.json
+
+# Release artifacts
+*.aab
+*.apk
+*.ipa
+
+# Logs
+*.log
+fastlane/reports/
+
 # Yarn
 .yarn/*
 !.yarn/patches
