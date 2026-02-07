@@ -370,33 +370,88 @@ ls -lh app-release.aab
 
 ---
 
-## 📱 Using Service Account (Optional - For CI/CD)
+## 📱 Using Service Account (For Automated CI/CD Deployments)
 
-**To enable automated deployments:**
+**NEW PROCESS (Updated Feb 2026)** - Service accounts are now created directly in Google Cloud Console:
 
-1. **Create service account:**
-   - Play Console → Setup → API access
-   - Click "Create new service account"
-   - Follow link to Google Cloud Console
-   - Create service account: "spendary-deploy"
-   - Create key (JSON)
-   - Download the JSON file
+### Step 1: Create Service Account in Google Cloud Console
 
-2. **Grant permissions:**
-   - Back in Play Console
-   - Grant access to service account
-   - Role: **Release Manager**
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Select your project (or create one linked to Google Play)
+3. Navigate to **IAM & Admin → Service Accounts**
+4. Click **+ CREATE SERVICE ACCOUNT**
+5. Configure:
+   - Name: `spendary-deploy`
+   - ID: `spendary-deploy`
+   - Description: `Service account for automated Play Store deployments via Fastlane/CI-CD`
+6. Click **CREATE AND CONTINUE**
+7. Skip role assignment → **CONTINUE** → **DONE**
 
-3. **Test with Fastlane:**
-   ```bash
-   cd android
-   
-   # Add JSON file to fastlane directory
-   cp ~/Downloads/play-console-*.json fastlane/google-play-service-account.json
-   
-   # Test upload
-   bundle exec fastlane beta
-   ```
+### Step 2: Create JSON Key
+
+1. Click on the newly created service account
+2. Go to **KEYS** tab
+3. Click **ADD KEY → Create new key**
+4. Choose **JSON** format
+5. Click **CREATE**
+6. Save the downloaded JSON file securely
+
+### Step 3: Link to Play Console and Grant Permissions
+
+1. Go to [Play Console](https://play.google.com/console)
+2. **Setup → API access**
+3. Under "Service accounts", find your service account
+   - If not listed: Click **Link a service account** → Enter email: `spendary-deploy@YOUR_PROJECT_ID.iam.gserviceaccount.com`
+4. Click **Grant access**
+5. Permissions to grant:
+   - **App permissions:** Select your app (Spendary)
+   - **Account permissions:**
+     - ✅ Releases → Create and edit releases
+     - ✅ Releases → Rollout releases to production
+     - Or choose: **Admin (all permissions)**
+6. Click **Invite user** → **Send invitation**
+
+### Step 4: Test with Fastlane (Local)
+
+```bash
+# Navigate to android folder
+cd android
+
+# Copy the JSON key to fastlane directory
+cp ~/Downloads/dailyexpenseapp-*.json fastlane/google-play-service-account.json
+
+# Install Fastlane if not already installed
+bundle install --path vendor/bundle
+
+# Test deployment to Internal Testing
+bundle exec fastlane beta
+```
+
+**Expected output:**
+```
+Successfully uploaded to Google Play Internal Testing! 🎉
+```
+
+### Step 5: Set Up for CI/CD
+
+For GitHub Actions automated deployments:
+
+```bash
+# Encode the JSON file for GitHub Secrets
+base64 -i fastlane/google-play-service-account.json | pbcopy
+```
+
+Then add to GitHub:
+- Go to: Repository → Settings → Secrets → Actions
+- Name: `GOOGLE_PLAY_SERVICE_ACCOUNT`
+- Value: (Paste the base64 encoded content)
+
+**Important Security Notes:**
+- ✅ The JSON file is already in `.gitignore` - never commit it!
+- ✅ Delete `fastlane/google-play-service-account.json` after testing
+- ✅ Only the base64 version goes to GitHub Secrets
+- ✅ Store the original JSON file in a secure password manager
+- ⚠️ This key has full access to your Play Console - treat it like a password!
 
 ---
 

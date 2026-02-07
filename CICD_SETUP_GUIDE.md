@@ -100,40 +100,68 @@ base64 -i android/app/release.keystore | pbcopy
 
 #### 5. Google Play Service Account (Required for deployment)
 
-**First, create the service account:**
+**UPDATED PROCESS (Feb 2026)** - Google now requires creating service accounts directly in Google Cloud Console:
+
+**A. Create Service Account (Google Cloud Console)**
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Select or create a project for Google Play
+3. Navigate to **IAM & Admin → Service Accounts**
+4. Click **+ CREATE SERVICE ACCOUNT**
+5. Enter details:
+   - Name: `spendary-deploy`
+   - ID: `spendary-deploy` (auto-generated)
+   - Description: `Automated Play Store deployment service account`
+6. Click **CREATE AND CONTINUE**
+7. Skip role selection (Play Console handles this) → **CONTINUE** → **DONE**
+
+**B. Generate JSON Key**
+
+1. Click on the service account you just created
+2. Go to **KEYS** tab
+3. Click **ADD KEY → Create new key**
+4. Select **JSON** format
+5. Click **CREATE**
+6. JSON file downloads (e.g., `dailyexpenseapp-xxxxx.json`)
+7. **Save this file securely!** (You'll need it for GitHub Secrets)
+
+**C. Grant Permissions in Play Console**
 
 1. Go to [Google Play Console](https://play.google.com/console)
-2. Click **Setup → API access**
-3. Click **Create new service account**
-4. Follow link to Google Cloud Console
-5. Click **Create Service Account**
-   - Name: `spendary-deploy`
-   - ID: `spendary-deploy`
-   - Click **Create and Continue**
-6. Role: Skip for now, click **Continue**
+2. Navigate to **Setup → API access**
+3. You should see your service account listed under "Service accounts"
+   - If not: Click **Link a service account** and enter the email
+   - Email format: `spendary-deploy@PROJECT_ID.iam.gserviceaccount.com`
+4. Click **Grant access** next to the service account
+5. Select permissions:
+   - **App permissions:** Select your app or "All apps"
+   - **Account permissions:** 
+     - ✅ Releases → Create and edit releases
+     - ✅ Releases → Rollout releases to production
+     - Or choose **Admin (all permissions)** for full access
+6. Click **Invite user** → **Send invitation**
 7. Click **Done**
-8. Click on the newly created service account
-9. Go to **Keys** tab
-10. Click **Add Key → Create new key**
-11. Choose **JSON**
-12. Click **Create** (downloads JSON file)
 
-**Back in Play Console:**
-1. Refresh the API access page
-2. Find your service account
-3. Click **Grant access**
-4. Role: Select **Release Manager**
-5. Click **Invite user** → **Send invitation**
+**D. Encode and Add to GitHub Secrets**
 
-**Encode and add to GitHub:**
 ```bash
-# Encode the downloaded JSON file (replace with your actual filename)
-base64 -i ~/Downloads/spendary-deploy-*.json | pbcopy
+# Encode the downloaded JSON file
+cd ~/Downloads
+base64 -i dailyexpenseapp-*.json | pbcopy
+# Or with your specific filename:
+base64 -i spendary-deploy-xxxxx.json | pbcopy
 ```
 
 **On GitHub:**
+- Go to: https://github.com/riddhisworks/DailyExpenseApp/settings/secrets/actions
 - Name: `GOOGLE_PLAY_SERVICE_ACCOUNT`
-- Value: (Paste from clipboard)
+- Value: (Paste the base64 encoded content)
+
+**Security Notes:**
+- ⚠️ Never commit the JSON file to git (already in .gitignore)
+- ⚠️ Store the JSON file in a secure password manager
+- ⚠️ Base64 encoding is for GitHub Secrets only - it's not encryption
+- ✅ The CI/CD workflow will decode it automatically during deployment
 
 #### 6. Optional: Slack Notifications
 
