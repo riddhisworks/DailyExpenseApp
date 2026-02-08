@@ -36,8 +36,8 @@ describe('Expense Store', () => {
         id: '1',
         amount: 50,
         category: 'Food',
-        description: 'Lunch',
-        date: new Date('2026-02-06'),
+        note: 'Lunch',
+        createdAt: new Date('2026-02-06').getTime(),
       };
 
       await useExpenseStore.getState().addExpense(mockExpense);
@@ -56,8 +56,8 @@ describe('Expense Store', () => {
         id: '1',
         amount: 50,
         category: 'Food',
-        description: 'Lunch',
-        date: new Date('2026-02-06'),
+        note: 'Lunch',
+        createdAt: new Date('2026-02-06').getTime(),
       };
 
       await useExpenseStore.getState().addExpense(mockExpense);
@@ -73,8 +73,8 @@ describe('Expense Store', () => {
         id: '1',
         amount: 50,
         category: 'Food',
-        description: 'Lunch',
-        date: new Date('2026-02-06'),
+        note: 'Lunch',
+        createdAt: new Date('2026-02-06').getTime(),
       };
 
       // Add initial expense
@@ -83,12 +83,12 @@ describe('Expense Store', () => {
       // Update expense
       await useExpenseStore.getState().updateExpense('1', {
         amount: 75,
-        description: 'Dinner',
+        note: 'Dinner',
       });
 
       const state = useExpenseStore.getState();
       expect(state.expenses[0].amount).toBe(75);
-      expect(state.expenses[0].description).toBe('Dinner');
+      expect(state.expenses[0].note).toBe('Dinner');
       expect(state.expenses[0].category).toBe('Food'); // Unchanged
     });
 
@@ -97,8 +97,8 @@ describe('Expense Store', () => {
         id: '1',
         amount: 50,
         category: 'Food',
-        description: 'Lunch',
-        date: new Date('2026-02-06'),
+        note: 'Lunch',
+        createdAt: new Date('2026-02-06').getTime(),
       };
 
       await useExpenseStore.getState().addExpense(mockExpense);
@@ -114,8 +114,8 @@ describe('Expense Store', () => {
         id: '1',
         amount: 50,
         category: 'Food',
-        description: 'Lunch',
-        date: new Date('2026-02-06'),
+        note: 'Lunch',
+        createdAt: new Date('2026-02-06').getTime(),
       };
 
       await useExpenseStore.getState().addExpense(mockExpense);
@@ -131,15 +131,15 @@ describe('Expense Store', () => {
         id: '1',
         amount: 50,
         category: 'Food',
-        description: 'Lunch',
-        date: new Date('2026-02-06'),
+        note: 'Lunch',
+        createdAt: new Date('2026-02-06').getTime(),
       };
       const expense2: Expense = {
         id: '2',
         amount: 30,
         category: 'Transport',
-        description: 'Bus',
-        date: new Date('2026-02-06'),
+        note: 'Bus',
+        createdAt: new Date('2026-02-06').getTime(),
       };
 
       await useExpenseStore.getState().addExpense(expense1);
@@ -159,8 +159,8 @@ describe('Expense Store', () => {
           id: '1',
           amount: 50,
           category: 'Food',
-          description: 'Lunch',
-          date: new Date('2026-02-06'),
+          note: 'Lunch',
+          createdAt: new Date('2026-02-06').getTime(),
         },
       ];
 
@@ -222,8 +222,8 @@ describe('Expense Store', () => {
         id: '1',
         amount: 50,
         category: 'Food',
-        description: 'Lunch',
-        date: new Date('2026-02-06'),
+        note: 'Lunch',
+        createdAt: new Date('2026-02-06').getTime(),
       };
 
       await useExpenseStore.getState().addExpense(mockExpense);
