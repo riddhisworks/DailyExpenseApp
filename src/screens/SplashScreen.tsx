@@ -1,7 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native';
-
-const { width, height } = Dimensions.get('window');
+import { View, Text, StyleSheet, Animated } from 'react-native';
 
 export default function SplashScreen() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -28,27 +26,27 @@ export default function SplashScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+}, [fadeAnim, scaleAnim, slideAnim]);
 
-  return (
-    <View style={styles.container}>
-      <Animated.View
-        style={[
-          styles.iconContainer,
-          {
-            opacity: fadeAnim,
-            transform: [{ scale: scaleAnim }],
-          },
-        ]}
-      >
-        <Text style={styles.icon}>💰</Text>
-      </Animated.View>
-      <Animated.View
-        style={{
+return (
+  <View style={styles.container}>
+    <Animated.View
+      style={[
+        styles.iconContainer,
+        {
           opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }],
-        }}
-      >
+          transform: [{ scale: scaleAnim }],
+        },
+      ]}
+    >
+      <Text style={styles.icon}>💰</Text>
+    </Animated.View>
+    <Animated.View
+      style={{
+        opacity: fadeAnim,
+        transform: [{ translateY: slideAnim }],
+      }}
+    >
         <Text style={styles.title}>Spendary</Text>
         <Text style={styles.subtitle}>Track expenses, stay smart</Text>
       </Animated.View>

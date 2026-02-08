@@ -39,6 +39,7 @@ const formatDateHeader = (date: Date): string => {
   return date.toLocaleDateString('en-US', options);
 };
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const ExpenseItem = ({ item, onPress, onLongPress, index }: { 
   item: Expense; 
   onPress: () => void; 
@@ -64,7 +65,7 @@ const ExpenseItem = ({ item, onPress, onLongPress, index }: {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [fadeAnim, slideAnim, index]);
 
   return (
     <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
@@ -95,7 +96,7 @@ const EmptyState = () => {
       delay: 200,
       useNativeDriver: true,
     }).start();
-  }, []);
+  }, [fadeAnim]);
 
   return (
     <Animated.View style={{ opacity: fadeAnim }}>
@@ -198,7 +199,7 @@ export default function HomeScreen() {
       ]).start();
     }
     prevTotal.current = netTotal;
-  }, [netTotal]);
+  }, [netTotal, totalAnim]);
 
   const handleEdit = (item: Expense) => {
     navigation.navigate('AddExpense', { expense: item });

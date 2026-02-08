@@ -39,7 +39,7 @@ export default function SwipeableExpenseItem({
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [fadeAnim, slideAnim, index]);
 
   const panResponder = useRef(
     PanResponder.create({

@@ -4,13 +4,10 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Dimensions,
   Animated,
 } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const { width, height } = Dimensions.get('window');
 
 interface OnboardingScreenProps {
   onComplete: () => void;
@@ -88,7 +85,7 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
         initialPage={0}
         onPageSelected={handlePageSelected}
       >
-        {slides.map((slide, index) => (
+          {slides.map((slide, _index) => (
           <View key={slide.id} style={styles.slide}>
             <View style={styles.iconContainer}>
               <Text style={styles.icon}>{slide.icon}</Text>
