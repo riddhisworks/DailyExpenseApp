@@ -124,6 +124,12 @@ export default function SettingsScreen() {
       </TouchableOpacity>
 
       <Text style={styles.section}>DATA</Text>
+      <TouchableOpacity
+        style={[styles.button, styles.secondaryButton]}
+        onPress={() => navigation.navigate('RecurringExpenses')}
+      >
+        <Text style={styles.buttonText}>Manage recurring expenses</Text>
+      </TouchableOpacity>
       <TouchableOpacity style={styles.button} onPress={handleClear}>
         <Text style={styles.buttonText}>Clear all expenses</Text>
       </TouchableOpacity>
@@ -198,6 +204,9 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     alignItems: 'center',
     marginBottom: 8,
+  },
+  secondaryButton: {
+    backgroundColor: '#222',
   },
   summaryButton: {
     backgroundColor: '#007AFF',

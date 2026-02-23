@@ -244,6 +244,19 @@ git tag -a v1.1.0 -m "Release v1.1.0"
 git push origin v1.1.0
 ```
 
+### 3.4 Play Console Closed Testing Compliance (New Accounts)
+
+Google Play requires **closed testing** before production access is granted
+for new developer accounts. Compliance requirements:
+- Minimum `12` opted-in testers
+- At least `14` consecutive days active
+
+Operational guidance:
+- Stabilize on a `release/2.0.0` branch
+- Upload AAB to Closed testing track
+- Track evidence: dates, tester count, build number
+- Request production access after the 14-day period ends
+
 #### Hotfix Process
 
 ```bash

@@ -1,8 +1,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, TouchableOpacity, Animated, Platform } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, Animated, Platform, Alert } from 'react-native';
 import { useExpenseStore } from '../store/expenseStore';
-import { Expense, TransactionType } from '../types/expense';
+import { Expense, RecurrenceFrequency, TransactionType } from '../types/expense';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../App';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -49,9 +49,20 @@ const SaveButton = ({ onPress, disabled, isEditMode }: { onPress: () => void; di
   );
 };
 
+const DeleteButton = ({ onPress, isEditMode }: { onPress: () => void; isEditMode: boolean }) => {
+  if (!isEditMode) return null;
+  return (
+    <TouchableOpacity style={styles.deleteButton} onPress={onPress}>
+      <Text style={styles.deleteButtonText}>Delete</Text>
+    </TouchableOpacity>
+  );
+};
+
 export default function AddExpenseScreen() {
   const addExpense = useExpenseStore((state) => state.addExpense);
+  const addRecurringExpense = useExpenseStore((state) => state.addRecurringExpense);
   const updateExpense = useExpenseStore((state) => state.updateExpense);
+  const deleteExpense = useExpenseStore((state) => state.deleteExpense);
   const lastCategory = useExpenseStore((state) => state.lastCategory);
   const setLastCategory = useExpenseStore((state) => state.setLastCategory);
   const navigation = useNavigation();
@@ -67,6 +78,8 @@ export default function AddExpenseScreen() {
   const [note, setNote] = useState(editingExpense?.note || '');
   const [selectedDate, setSelectedDate] = useState<Date>(editingExpense ? new Date(editingExpense.createdAt) : new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [recurrence, setRecurrence] = useState<RecurrenceFrequency>('monthly');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amountRef = useRef<TextInput>(null);
@@ -85,6 +98,10 @@ export default function AddExpenseScreen() {
   useEffect(() => {
     if (!categories.includes(category)) {
       setCategory(categories[0]);
+    }
+    // Reset recurring when switching to income (not supported yet)
+    if (transactionType === 'income') {
+      setIsRecurring(false);
     }
   }, [transactionType, categories, category]);
 
@@ -157,21 +174,59 @@ export default function AddExpenseScreen() {
         new Date().getSeconds()
       ).getTime();
       
+      const recurringId = isRecurring ? `rec_${Date.now()}` : undefined;
       const expense: Expense = {
         id: Date.now().toString(),
         amount: amt,
         category,
         note: note.trim() ? note : undefined,
         createdAt: timestamp,
-        source: 'manual',
+        source: isRecurring ? 'recurring' : 'manual',
+        recurringId,
         type: transactionType,
       };
       await addExpense(expense);
+
+      if (isRecurring && recurringId) {
+        const recurringStartDate = new Date(
+          selectedDate.getFullYear(),
+          selectedDate.getMonth(),
+          selectedDate.getDate()
+        ).getTime();
+        await addRecurringExpense({
+          id: recurringId,
+          amount: amt,
+          category,
+          note: note.trim() ? note : undefined,
+          startDate: recurringStartDate,
+          frequency: recurrence,
+          type: transactionType,
+        });
+      }
     }
     
     await setLastCategory(category);
     setSaving(false);
     navigation.goBack();
+  };
+
+  const handleDelete = async () => {
+    if (!editingExpense) return;
+    Alert.alert(
+      'Delete this expense?',
+      `${editingExpense.category} - ₹${editingExpense.amount.toFixed(2)}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deleteExpense(editingExpense.id);
+            navigation.goBack();
+          },
+        },
+      ]
+    );
   };
 
   return (
@@ -248,6 +303,45 @@ export default function AddExpenseScreen() {
           maximumDate={new Date()}
         />
       )}
+      <View style={styles.recurringRow}>
+        <Text style={styles.label}>Recurring</Text>
+        <TouchableOpacity
+          style={[styles.toggleButton, isRecurring && styles.toggleButtonActive, transactionType === 'income' && styles.toggleButtonDisabled]}
+          onPress={() => setIsRecurring((prev) => !prev)}
+          disabled={saving || isEditMode || transactionType === 'income'}
+        >
+          <Text style={[styles.toggleButtonText, isRecurring && styles.toggleButtonTextActive]}>
+            {isRecurring ? 'On' : 'Off'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+      {transactionType === 'income' && (
+        <Text style={styles.incomeRecurringNote}>💡 Recurring income not yet supported</Text>
+      )}
+      {isRecurring && !isEditMode && (
+        <View style={styles.frequencyRow}>
+          {(['daily', 'weekly', 'monthly'] as RecurrenceFrequency[]).map((freq) => (
+            <TouchableOpacity
+              key={freq}
+              onPress={() => setRecurrence(freq)}
+              disabled={saving}
+              style={[
+                styles.frequencyButton,
+                recurrence === freq && styles.frequencyButtonSelected,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.frequencyText,
+                  recurrence === freq && styles.frequencyTextSelected,
+                ]}
+              >
+                {freq.charAt(0).toUpperCase() + freq.slice(1)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
       <Text style={styles.label}>Category</Text>
       <View style={styles.categoryRow}>
         {categories.map((cat) => (
@@ -279,6 +373,7 @@ export default function AddExpenseScreen() {
         editable={!saving}
       />
       <SaveButton onPress={handleSubmit} disabled={saving} isEditMode={isEditMode} />
+      <DeleteButton onPress={handleDelete} isEditMode={isEditMode} />
     </View>
   );
 }
@@ -330,6 +425,59 @@ const styles = StyleSheet.create({
   input: { 
     padding: 10,
     fontSize: 16,
+  },
+  recurringRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  toggleButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    backgroundColor: '#f0f0f0',
+  },
+  toggleButtonActive: {
+    backgroundColor: '#007AFF',
+  },
+  toggleButtonText: {
+    fontWeight: '600',
+    color: '#444',
+  },
+  toggleButtonTextActive: {
+    color: '#fff',
+  },
+  toggleButtonDisabled: {
+    opacity: 0.5,
+  },
+  incomeRecurringNote: {
+    fontSize: 12,
+    color: '#999',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  frequencyRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  frequencyButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: '#f0f0f0',
+  },
+  frequencyButtonSelected: {
+    backgroundColor: '#007AFF',
+  },
+  frequencyText: {
+    color: '#444',
+    fontWeight: '600',
+    fontSize: 12,
+  },
+  frequencyTextSelected: {
+    color: '#fff',
   },
   dateRow: {
     flexDirection: 'row',
@@ -384,6 +532,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#b0d4ff',
   },
   saveButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  deleteButton: {
+    backgroundColor: '#FF3B30',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  deleteButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',

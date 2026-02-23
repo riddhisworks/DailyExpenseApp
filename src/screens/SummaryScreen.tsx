@@ -19,12 +19,17 @@ function formatMonthYear(date: Date): string {
 
 export default function SummaryScreen() {
   const expenses = useExpenseStore((s) => s.expenses);
+  const getRecurringExpensesForRange = useExpenseStore((s) => s.getRecurringExpensesForRange);
   const [selectedMonth, setSelectedMonth] = useState<Date>(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
   
   const monthStart = getMonthStart(selectedMonth);
   const monthEnd = getMonthEnd(selectedMonth);
-  const thisMonth = expenses.filter((e) => e.createdAt >= monthStart && e.createdAt <= monthEnd);
+  const recurringInMonth = getRecurringExpensesForRange(monthStart, monthEnd);
+  const thisMonth = [
+    ...expenses.filter((e) => e.createdAt >= monthStart && e.createdAt <= monthEnd),
+    ...recurringInMonth,
+  ];
   
   const totalIncome = thisMonth
     .filter((e) => e.type === 'income')

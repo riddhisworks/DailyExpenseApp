@@ -39,6 +39,13 @@ const formatDateHeader = (date: Date): string => {
   return date.toLocaleDateString('en-US', options);
 };
 
+const dateKeyFromDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const ExpenseItem = ({ item, onPress, onLongPress, index }: { 
   item: Expense; 
@@ -142,16 +149,21 @@ const FloatingAddButton = ({ onPress }: { onPress: () => void }) => {
 
 export default function HomeScreen() {
   const expenses = useExpenseStore((state) => state.expenses);
+  const recurringExpenses = useExpenseStore((state) => state.recurringExpenses);
   const deleteExpense = useExpenseStore((state) => state.deleteExpense);
+  const deleteRecurringOccurrence = useExpenseStore((state) => state.deleteRecurringOccurrence);
+  const getRecurringExpensesForDate = useExpenseStore((state) => state.getRecurringExpensesForDate);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const totalAnim = useRef(new Animated.Value(1)).current;
   const prevTotal = useRef(0);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const filteredExpenses = expenses
-    .filter((e) => isSameDate(e.createdAt, selectedDate))
-    .sort((a, b) => b.createdAt - a.createdAt);
+  const recurringForDate = getRecurringExpensesForDate(selectedDate);
+  const filteredExpenses = [
+    ...expenses.filter((e) => isSameDate(e.createdAt, selectedDate)),
+    ...recurringForDate,
+  ].sort((a, b) => b.createdAt - a.createdAt);
   
   const totalIncome = filteredExpenses
     .filter((e) => e.type === 'income')
@@ -202,10 +214,38 @@ export default function HomeScreen() {
   }, [netTotal, totalAnim]);
 
   const handleEdit = (item: Expense) => {
+    if (item.recurringId) {
+      const recurring = recurringExpenses.find((rec) => rec.id === item.recurringId);
+      if (recurring) {
+        (navigation as any).navigate('RecurringExpenseEditor', { recurring });
+      } else {
+        Alert.alert('Recurring item', 'Recurring rule not found.');
+      }
+      return;
+    }
     navigation.navigate('AddExpense', { expense: item });
   };
 
   const handleDelete = (item: Expense) => {
+    if (item.recurringId) {
+      const dateKey = dateKeyFromDate(new Date(item.createdAt));
+      Alert.alert(
+        'Skip this occurrence?',
+        `${item.category} - ₹${item.amount.toFixed(2)}`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Skip',
+            style: 'destructive',
+            onPress: () => {
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              deleteRecurringOccurrence(item.recurringId as string, dateKey);
+            },
+          },
+        ]
+      );
+      return;
+    }
     Alert.alert(
       'Delete this expense?',
       `${item.category} - ₹${item.amount.toFixed(2)}`,

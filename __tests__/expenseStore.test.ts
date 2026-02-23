@@ -24,6 +24,8 @@ describe('Expense Store', () => {
     // Reset store state
     useExpenseStore.setState({
       expenses: [],
+      recurringExpenses: [],
+      recurringExclusions: [],
       lastCategory: null,
       reminderEnabled: false,
       reminderTime: { hour: 20, minute: 0 },
@@ -230,6 +232,106 @@ describe('Expense Store', () => {
       useExpenseStore.getState().clearAllExpenses();
 
       expect(useExpenseStore.getState().expenses).toHaveLength(0);
+      expect(useExpenseStore.getState().recurringExpenses).toHaveLength(0);
+      expect(useExpenseStore.getState().recurringExclusions).toHaveLength(0);
+    });
+  });
+
+  describe('Recurring Expenses', () => {
+    it('should add a recurring expense and persist it', async () => {
+      const recurring = {
+        id: 'rec_1',
+        amount: 25,
+        category: 'Bills',
+        startDate: new Date('2026-02-01').getTime(),
+        frequency: 'daily' as const,
+      };
+
+      await useExpenseStore.getState().addRecurringExpense(recurring);
+
+      const state = useExpenseStore.getState();
+      expect(state.recurringExpenses).toHaveLength(1);
+      expect(state.recurringExpenses[0]).toEqual(recurring);
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        'recurringExpenses',
+        JSON.stringify([recurring])
+      );
+    });
+
+    it('should generate recurring expenses for a date', () => {
+      useExpenseStore.setState({
+        recurringExpenses: [
+          {
+            id: 'rec_1',
+            amount: 99,
+            category: 'Bills',
+            startDate: new Date('2026-02-01').getTime(),
+            frequency: 'daily',
+          },
+        ],
+      });
+
+      const occurrences = useExpenseStore
+        .getState()
+        .getRecurringExpensesForDate(new Date('2026-02-02'));
+
+      expect(occurrences).toHaveLength(1);
+      expect(occurrences[0].source).toBe('recurring');
+      expect(occurrences[0].recurringId).toBe('rec_1');
+    });
+
+    it('should skip a recurring occurrence for a specific date', async () => {
+      useExpenseStore.setState({
+        recurringExpenses: [
+          {
+            id: 'rec_1',
+            amount: 99,
+            category: 'Bills',
+            startDate: new Date('2026-02-01').getTime(),
+            frequency: 'daily',
+          },
+        ],
+        recurringExclusions: [],
+      });
+
+      await useExpenseStore.getState().skipRecurringOccurrence('rec_1', '2026-02-02');
+
+      const occurrences = useExpenseStore
+        .getState()
+        .getRecurringExpensesForDate(new Date('2026-02-02'));
+
+      expect(occurrences).toHaveLength(0);
+    });
+
+    it('should delete a stored recurring occurrence and exclude it', async () => {
+      useExpenseStore.setState({
+        expenses: [
+          {
+            id: 'occ_1',
+            amount: 10,
+            category: 'Bills',
+            createdAt: new Date('2026-02-02').getTime(),
+            recurringId: 'rec_1',
+            source: 'recurring',
+          },
+        ],
+        recurringExpenses: [
+          {
+            id: 'rec_1',
+            amount: 10,
+            category: 'Bills',
+            startDate: new Date('2026-02-01').getTime(),
+            frequency: 'daily',
+          },
+        ],
+        recurringExclusions: [],
+      });
+
+      await useExpenseStore.getState().deleteRecurringOccurrence('rec_1', '2026-02-02');
+
+      const state = useExpenseStore.getState();
+      expect(state.expenses).toHaveLength(0);
+      expect(state.recurringExclusions).toContain('rec_1:2026-02-02');
     });
   });
 });

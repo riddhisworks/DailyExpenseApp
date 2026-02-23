@@ -27,6 +27,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import HomeScreen from './src/screens/HomeScreen';
 import AddExpenseScreen from './src/screens/AddExpenseScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import RecurringExpensesScreen from './src/screens/RecurringExpensesScreen';
+import RecurringExpenseEditorScreen from './src/screens/RecurringExpenseEditorScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
 import SplashScreen from './src/screens/SplashScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -43,6 +45,8 @@ export type RootStackParamList = {
   AddExpense: { expense?: Expense };
   Settings: undefined;
   Summary: undefined;
+  RecurringExpenses: undefined;
+  RecurringExpenseEditor: { recurring?: import('./src/types/expense').RecurringExpense };
 };
 
 // Create a typed stack navigator
@@ -120,6 +124,16 @@ function AppNavigator() {
       />
       <Stack.Screen name="AddExpense" component={AddExpenseScreen} options={{ title: 'Add Expense' }} />
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
+      <Stack.Screen
+        name="RecurringExpenses"
+        component={RecurringExpensesScreen}
+        options={{ title: 'Recurring' }}
+      />
+      <Stack.Screen
+        name="RecurringExpenseEditor"
+        component={RecurringExpenseEditorScreen}
+        options={{ title: 'Edit Recurring' }}
+      />
       <Stack.Screen
         name="Summary"
         component={SummaryScreen}

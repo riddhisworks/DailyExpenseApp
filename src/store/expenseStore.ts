@@ -14,12 +14,14 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Expense } from '../types/expense';
+import { Expense, RecurringExpense } from '../types/expense';
 
 // Store interface defining all state and actions
 export interface ExpenseStore {
   // Expense data
   expenses: Expense[];
+  recurringExpenses: RecurringExpense[];
+  recurringExclusions: string[];
   lastCategory: string | null; // For auto-filling category field
   
   // Daily reminder settings
@@ -30,9 +32,16 @@ export interface ExpenseStore {
   addExpense: (expense: Expense) => Promise<void>;
   updateExpense: (id: string, updates: Partial<Expense>) => Promise<void>;
   deleteExpense: (id: string) => Promise<void>;
+  deleteRecurringOccurrence: (recurringId: string, dateKey: string) => Promise<void>;
   loadExpenses: () => Promise<void>; // Load from AsyncStorage on app start
   clearAllExpenses: () => void;
   setLastCategory: (category: string) => Promise<void>;
+  addRecurringExpense: (recurring: RecurringExpense) => Promise<void>;
+  updateRecurringExpense: (id: string, updates: Partial<RecurringExpense>) => Promise<void>;
+  deleteRecurringExpense: (id: string) => Promise<void>;
+  skipRecurringOccurrence: (recurringId: string, dateKey: string) => Promise<void>;
+  getRecurringExpensesForDate: (date: Date) => Expense[];
+  getRecurringExpensesForRange: (start: number, end: number) => Expense[];
   
   // Daily reminder actions
   setReminderEnabled: (enabled: boolean) => Promise<void>; // Persist reminder toggle state
@@ -42,6 +51,8 @@ export interface ExpenseStore {
 
 // Keys for AsyncStorage
 const EXPENSES_KEY = 'expenses';
+const RECURRING_EXPENSES_KEY = 'recurringExpenses';
+const RECURRING_EXCLUSIONS_KEY = 'recurringExclusions';
 const LAST_CATEGORY_KEY = 'lastCategory';
 const REMINDER_ENABLED_KEY = 'reminderEnabled';
 const REMINDER_TIME_KEY = 'reminderTime';
@@ -50,9 +61,49 @@ const REMINDER_TIME_KEY = 'reminderTime';
 import type { StateCreator } from 'zustand';
 
 
+const pad2 = (value: number) => String(value).padStart(2, '0');
+
+const dateKeyFromDate = (date: Date): string => {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+};
+
+const dateKeyFromTimestamp = (timestamp: number): string => {
+  return dateKeyFromDate(new Date(timestamp));
+};
+
+const dayStartTimestamp = (date: Date): number => {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+};
+
+const isDateInRange = (date: Date, start: number, end?: number): boolean => {
+  const target = dayStartTimestamp(date);
+  const startDay = dayStartTimestamp(new Date(start));
+  const endDay = end ? dayStartTimestamp(new Date(end)) : undefined;
+  if (target < startDay) return false;
+  if (endDay !== undefined && target > endDay) return false;
+  return true;
+};
+
+const occursOnDate = (recurring: RecurringExpense, date: Date): boolean => {
+  if (!isDateInRange(date, recurring.startDate, recurring.endDate)) return false;
+  const start = new Date(recurring.startDate);
+  switch (recurring.frequency) {
+    case 'daily':
+      return true;
+    case 'weekly':
+      return date.getDay() === start.getDay();
+    case 'monthly':
+      return date.getDate() === start.getDate();
+    default:
+      return false;
+  }
+};
+
 const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
   // Initial state
   expenses: [],
+  recurringExpenses: [],
+  recurringExclusions: [],
   lastCategory: null,
   reminderEnabled: false, // Reminder disabled by default (privacy-first)
   reminderTime: { hour: 20, minute: 0 }, // Default: 8:00 PM
@@ -82,10 +133,26 @@ const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
     set({ expenses: updated });
     await AsyncStorage.setItem(EXPENSES_KEY, JSON.stringify(updated));
   },
+  deleteRecurringOccurrence: async (recurringId: string, dateKey: string) => {
+    const updated = get().expenses.filter((e: Expense) => {
+      if (!e.recurringId) return true;
+      return !(e.recurringId === recurringId && dateKeyFromTimestamp(e.createdAt) === dateKey);
+    });
+    set({ expenses: updated });
+    await AsyncStorage.setItem(EXPENSES_KEY, JSON.stringify(updated));
+    await get().skipRecurringOccurrence(recurringId, dateKey);
+  },
   loadExpenses: async () => {
     // Restore expenses from AsyncStorage
     const data = await AsyncStorage.getItem(EXPENSES_KEY);
     if (data) set({ expenses: JSON.parse(data) });
+
+    // Restore recurring expenses
+    const recurringData = await AsyncStorage.getItem(RECURRING_EXPENSES_KEY);
+    if (recurringData) set({ recurringExpenses: JSON.parse(recurringData) });
+
+    const exclusionData = await AsyncStorage.getItem(RECURRING_EXCLUSIONS_KEY);
+    if (exclusionData) set({ recurringExclusions: JSON.parse(exclusionData) });
     
     // Restore last used category
     const lastCat = await AsyncStorage.getItem(LAST_CATEGORY_KEY);
@@ -98,8 +165,83 @@ const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
     if (reminderTime) set({ reminderTime: JSON.parse(reminderTime) });
   },
   clearAllExpenses: () => {
-    set({ expenses: [] });
+    set({ expenses: [], recurringExpenses: [], recurringExclusions: [] });
     AsyncStorage.removeItem(EXPENSES_KEY);
+    AsyncStorage.removeItem(RECURRING_EXPENSES_KEY);
+    AsyncStorage.removeItem(RECURRING_EXCLUSIONS_KEY);
+  },
+  addRecurringExpense: async (recurring: RecurringExpense) => {
+    const updated = [...get().recurringExpenses, recurring];
+    set({ recurringExpenses: updated });
+    await AsyncStorage.setItem(RECURRING_EXPENSES_KEY, JSON.stringify(updated));
+  },
+  updateRecurringExpense: async (id: string, updates: Partial<RecurringExpense>) => {
+    const updated = get().recurringExpenses.map((r) =>
+      r.id === id ? { ...r, ...updates } : r
+    );
+    set({ recurringExpenses: updated });
+    await AsyncStorage.setItem(RECURRING_EXPENSES_KEY, JSON.stringify(updated));
+  },
+  deleteRecurringExpense: async (id: string) => {
+    const updated = get().recurringExpenses.filter((r) => r.id !== id);
+    set({ recurringExpenses: updated });
+    await AsyncStorage.setItem(RECURRING_EXPENSES_KEY, JSON.stringify(updated));
+  },
+  skipRecurringOccurrence: async (recurringId: string, dateKey: string) => {
+    const exclusionId = `${recurringId}:${dateKey}`;
+    const existing = get().recurringExclusions;
+    if (existing.includes(exclusionId)) return;
+    const updated = [...existing, exclusionId];
+    set({ recurringExclusions: updated });
+    await AsyncStorage.setItem(RECURRING_EXCLUSIONS_KEY, JSON.stringify(updated));
+  },
+  getRecurringExpensesForDate: (date: Date) => {
+    const dateKey = dateKeyFromDate(date);
+    const exclusions = new Set(get().recurringExclusions);
+    const existing = get().expenses;
+
+    return get().recurringExpenses
+      .filter((recurring) => occursOnDate(recurring, date))
+      .filter((recurring) => {
+        const exclusionId = `${recurring.id}:${dateKey}`;
+        if (exclusions.has(exclusionId)) return false;
+        return !existing.some(
+          (e) => e.recurringId === recurring.id && dateKeyFromTimestamp(e.createdAt) === dateKey
+        );
+      })
+      .map((recurring) => {
+        const occurrenceTime = new Date(
+          date.getFullYear(),
+          date.getMonth(),
+          date.getDate(),
+          12,
+          0,
+          0
+        ).getTime();
+        return {
+          id: `${recurring.id}:${dateKey}`,
+          amount: recurring.amount,
+          category: recurring.category,
+          note: recurring.note,
+          createdAt: occurrenceTime,
+          source: 'recurring',
+          recurringId: recurring.id,
+          type: recurring.type,
+        };
+      });
+  },
+  getRecurringExpensesForRange: (start: number, end: number) => {
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+    const results: Expense[] = [];
+    const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+
+    while (cursor.getTime() <= endDate.getTime()) {
+      results.push(...get().getRecurringExpensesForDate(new Date(cursor)));
+      cursor.setDate(cursor.getDate() + 1);
+    }
+
+    return results;
   },
   setLastCategory: async (category: string) => {
     set({ lastCategory: category });

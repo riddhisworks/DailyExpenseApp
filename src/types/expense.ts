@@ -1,11 +1,27 @@
 export type TransactionType = 'expense' | 'income';
 
+export type ExpenseSource = 'manual' | 'text' | 'voice' | 'recurring';
+
+export type RecurrenceFrequency = 'daily' | 'weekly' | 'monthly';
+
+export type RecurringExpense = {
+  id: string;
+  amount: number;
+  category: string;
+  note?: string;
+  startDate: number;
+  endDate?: number;
+  frequency: RecurrenceFrequency;
+  type?: TransactionType;
+};
+
 export type Expense = {
   id: string;
   amount: number;
   category: string;
   note?: string;
   createdAt: number;
-  source?: 'manual' | 'text' | 'voice';
+  source?: ExpenseSource;
+  recurringId?: string;
   type?: TransactionType;
 };

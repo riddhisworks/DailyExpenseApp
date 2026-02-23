@@ -116,12 +116,19 @@ export default function SwipeableExpenseItem({
       </View>
 
       <Animated.View
-        style={[styles.item, { transform: [{ translateX }] }]}
+        style={[
+          styles.item,
+          item.recurringId && styles.itemRecurring,
+          { transform: [{ translateX }] },
+        ]}
         {...panResponder.panHandlers}
       >
-        <View style={styles.content}>
+        <View style={[styles.content, item.recurringId && styles.contentRecurring]}>
           <View style={styles.leftContent}>
-            <Text style={styles.category}>{item.category}</Text>
+            <View style={styles.categoryRow}>
+              <Text style={styles.category}>{item.category}</Text>
+              {item.recurringId && <Text style={styles.recurringBadge}>🔄</Text>}
+            </View>
             {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
           </View>
           <Text style={[styles.amount, isIncome && styles.incomeAmount]}>
@@ -174,19 +181,35 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: '#EEEEEE',
   },
+  itemRecurring: {
+    backgroundColor: '#E3F2FD',
+    borderLeftWidth: 4,
+    borderLeftColor: '#007AFF',
+  },
   content: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  contentRecurring: {
+    // Additional styling for recurring items if needed
+  },
   leftContent: {
     flex: 1,
     marginRight: 12,
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   category: {
     fontWeight: 'bold',
     fontSize: 16,
     color: '#333',
+  },
+  recurringBadge: {
+    fontSize: 14,
   },
   note: {
     color: '#666',

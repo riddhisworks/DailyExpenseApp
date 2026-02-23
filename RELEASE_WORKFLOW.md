@@ -84,6 +84,18 @@ git push
 - ✅ Uploads to Google Play Internal Testing
 - ✅ Notification sent
 
+### Closed Testing (Required for new Play Console accounts)
+
+Google Play requires at least `12` opted-in testers for `14` consecutive days
+before production access is granted for new accounts.
+
+Recommended flow for V2:
+1. Use the `release/2.0.0` branch for stabilization.
+2. Upload the release AAB to the **Closed testing** track in Play Console.
+3. Invite at least `12` testers and ensure they opt in.
+4. Keep the track active for `14` continuous days.
+5. Archive evidence (tester count screenshots, build number, dates).
+
 ### Production Release
 ```bash
 # 1. Create release branch
@@ -111,6 +123,10 @@ git push origin main --tags
 - ✅ Uploads to Google Play with 10% rollout
 - ✅ Creates GitHub Release with changelog
 - ✅ Notification sent
+
+**Note for new Play Console accounts:**
+Complete the Closed Testing requirement (12 testers, 14 days) before
+requesting production access.
 
 ### Promote to 100%
 ```bash

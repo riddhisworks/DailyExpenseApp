@@ -12,6 +12,10 @@ Once configured, your workflow will be:
 2. **Create tag `v1.x.x`** → Deploy to Production (with approval)
 3. **All PRs** → Run tests and build checks
 
+For **new Play Console accounts**, production requires:
+- Minimum `12` opted-in testers
+- Closed testing for at least `14` consecutive days
+
 ---
 
 ## ✅ Step-by-Step Setup
@@ -217,6 +221,14 @@ Before the CI/CD can deploy, you need to create the app listing:
 5. Click **Save**
 6. Click **Review release**
 7. Click **Start rollout to Internal testing**
+
+**Create Closed Testing Track (Required for new accounts):**
+1. Go to **Testing → Closed testing**
+2. Create a new release and upload your AAB
+3. Create a tester list with at least `12` testers
+4. Send invitations and confirm opt-in
+5. Keep the release active for `14` continuous days
+6. Capture evidence (dates, tester count, build number)
 
 This creates the app and allows future CI/CD deployments.
 
