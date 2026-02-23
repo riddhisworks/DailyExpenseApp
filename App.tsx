@@ -29,6 +29,7 @@ import AddExpenseScreen from './src/screens/AddExpenseScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import RecurringExpensesScreen from './src/screens/RecurringExpensesScreen';
 import RecurringExpenseEditorScreen from './src/screens/RecurringExpenseEditorScreen';
+import BudgetsScreen from './src/screens/BudgetsScreen';
 import SummaryScreen from './src/screens/SummaryScreen';
 import SplashScreen from './src/screens/SplashScreen';
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -45,6 +46,7 @@ export type RootStackParamList = {
   AddExpense: { expense?: Expense };
   Settings: undefined;
   Summary: undefined;
+  Budgets: undefined;
   RecurringExpenses: undefined;
   RecurringExpenseEditor: { recurring?: import('./src/types/expense').RecurringExpense };
 };
@@ -124,6 +126,11 @@ function AppNavigator() {
       />
       <Stack.Screen name="AddExpense" component={AddExpenseScreen} options={{ title: 'Add Expense' }} />
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
+      <Stack.Screen
+        name="Budgets"
+        component={BudgetsScreen}
+        options={{ title: 'Budgets' }}
+      />
       <Stack.Screen
         name="RecurringExpenses"
         component={RecurringExpensesScreen}

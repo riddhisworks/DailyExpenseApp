@@ -14,7 +14,7 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Expense, RecurringExpense } from '../types/expense';
+import { Expense, RecurringExpense, Budget } from '../types/expense';
 
 // Store interface defining all state and actions
 export interface ExpenseStore {
@@ -22,6 +22,7 @@ export interface ExpenseStore {
   expenses: Expense[];
   recurringExpenses: RecurringExpense[];
   recurringExclusions: string[];
+  budgets: Budget[];
   lastCategory: string | null; // For auto-filling category field
   
   // Daily reminder settings
@@ -42,6 +43,13 @@ export interface ExpenseStore {
   skipRecurringOccurrence: (recurringId: string, dateKey: string) => Promise<void>;
   getRecurringExpensesForDate: (date: Date) => Expense[];
   getRecurringExpensesForRange: (start: number, end: number) => Expense[];
+
+  // Budget management actions
+  addBudget: (budget: Budget) => Promise<void>;
+  updateBudget: (id: string, updates: Partial<Budget>) => Promise<void>;
+  deleteBudget: (id: string) => Promise<void>;
+  getBudgetForCategory: (category: string) => Budget | undefined;
+  calculateCategorySpent: (category: string, period: 'daily' | 'weekly' | 'monthly') => number;
   
   // Daily reminder actions
   setReminderEnabled: (enabled: boolean) => Promise<void>; // Persist reminder toggle state
@@ -53,6 +61,7 @@ export interface ExpenseStore {
 const EXPENSES_KEY = 'expenses';
 const RECURRING_EXPENSES_KEY = 'recurringExpenses';
 const RECURRING_EXCLUSIONS_KEY = 'recurringExclusions';
+const BUDGETS_KEY = 'budgets';
 const LAST_CATEGORY_KEY = 'lastCategory';
 const REMINDER_ENABLED_KEY = 'reminderEnabled';
 const REMINDER_TIME_KEY = 'reminderTime';
@@ -104,6 +113,7 @@ const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
   expenses: [],
   recurringExpenses: [],
   recurringExclusions: [],
+  budgets: [],
   lastCategory: null,
   reminderEnabled: false, // Reminder disabled by default (privacy-first)
   reminderTime: { hour: 20, minute: 0 }, // Default: 8:00 PM
@@ -154,6 +164,10 @@ const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
     const exclusionData = await AsyncStorage.getItem(RECURRING_EXCLUSIONS_KEY);
     if (exclusionData) set({ recurringExclusions: JSON.parse(exclusionData) });
     
+    // Restore budgets
+    const budgetsData = await AsyncStorage.getItem(BUDGETS_KEY);
+    if (budgetsData) set({ budgets: JSON.parse(budgetsData) });
+    
     // Restore last used category
     const lastCat = await AsyncStorage.getItem(LAST_CATEGORY_KEY);
     if (lastCat) set({ lastCategory: lastCat });
@@ -165,10 +179,11 @@ const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
     if (reminderTime) set({ reminderTime: JSON.parse(reminderTime) });
   },
   clearAllExpenses: () => {
-    set({ expenses: [], recurringExpenses: [], recurringExclusions: [] });
+    set({ expenses: [], recurringExpenses: [], recurringExclusions: [], budgets: [] });
     AsyncStorage.removeItem(EXPENSES_KEY);
     AsyncStorage.removeItem(RECURRING_EXPENSES_KEY);
     AsyncStorage.removeItem(RECURRING_EXCLUSIONS_KEY);
+    AsyncStorage.removeItem(BUDGETS_KEY);
   },
   addRecurringExpense: async (recurring: RecurringExpense) => {
     const updated = [...get().recurringExpenses, recurring];
@@ -243,6 +258,60 @@ const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
 
     return results;
   },
+  
+  // Budget management
+  addBudget: async (budget: Budget) => {
+    const updated = [...get().budgets, budget];
+    set({ budgets: updated });
+    await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(updated));
+  },
+  
+  updateBudget: async (id: string, updates: Partial<Budget>) => {
+    const updated = get().budgets.map(b => b.id === id ? { ...b, ...updates } : b);
+    set({ budgets: updated });
+    await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(updated));
+  },
+  
+  deleteBudget: async (id: string) => {
+    const updated = get().budgets.filter(b => b.id !== id);
+    set({ budgets: updated });
+    await AsyncStorage.setItem(BUDGETS_KEY, JSON.stringify(updated));
+  },
+  
+  getBudgetForCategory: (category: string) => {
+    return get().budgets.find(b => b.category === category);
+  },
+  
+  calculateCategorySpent: (category: string, period: 'daily' | 'weekly' | 'monthly') => {
+    const now = new Date();
+    let periodStart: number;
+    
+    switch (period) {
+      case 'daily':
+        periodStart = dayStartTimestamp(now);
+        break;
+      case 'weekly':
+        const dayOfWeek = now.getDay();
+        const diff = now.getDate() - dayOfWeek;
+        periodStart = dayStartTimestamp(new Date(now.setDate(diff)));
+        break;
+      case 'monthly':
+        periodStart = dayStartTimestamp(new Date(now.getFullYear(), now.getMonth(), 1));
+        break;
+    }
+    
+    const periodEnd = now.getTime();
+    
+    return get().expenses
+      .filter(e => {
+        const isExpense = e.type !== 'income';
+        const inCategory = e.category === category;
+        const inPeriod = e.createdAt >= periodStart && e.createdAt <= periodEnd;
+        return isExpense && inCategory && inPeriod;
+      })
+      .reduce((sum, e) => sum + e.amount, 0);
+  },
+  
   setLastCategory: async (category: string) => {
     set({ lastCategory: category });
     await AsyncStorage.setItem(LAST_CATEGORY_KEY, category);

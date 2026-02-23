@@ -4,6 +4,8 @@ export type ExpenseSource = 'manual' | 'text' | 'voice' | 'recurring';
 
 export type RecurrenceFrequency = 'daily' | 'weekly' | 'monthly';
 
+export type BudgetPeriod = 'daily' | 'weekly' | 'monthly';
+
 export type RecurringExpense = {
   id: string;
   amount: number;
@@ -13,6 +15,15 @@ export type RecurringExpense = {
   endDate?: number;
   frequency: RecurrenceFrequency;
   type?: TransactionType;
+};
+
+export type Budget = {
+  id: string;
+  category: string;
+  amount: number;
+  period: BudgetPeriod;
+  createdAt: number;
+  notes?: string;
 };
 
 export type Expense = {

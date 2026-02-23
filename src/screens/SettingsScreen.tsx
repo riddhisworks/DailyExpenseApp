@@ -126,6 +126,12 @@ export default function SettingsScreen() {
       <Text style={styles.section}>DATA</Text>
       <TouchableOpacity
         style={[styles.button, styles.secondaryButton]}
+        onPress={() => navigation.navigate('Budgets')}
+      >
+        <Text style={styles.buttonText}>Manage budgets</Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.button, styles.secondaryButton]}
         onPress={() => navigation.navigate('RecurringExpenses')}
       >
         <Text style={styles.buttonText}>Manage recurring expenses</Text>

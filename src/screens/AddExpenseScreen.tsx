@@ -99,10 +99,6 @@ export default function AddExpenseScreen() {
     if (!categories.includes(category)) {
       setCategory(categories[0]);
     }
-    // Reset recurring when switching to income (not supported yet)
-    if (transactionType === 'income') {
-      setIsRecurring(false);
-    }
   }, [transactionType, categories, category]);
 
   const handleAmountFocus = () => {
@@ -306,18 +302,15 @@ export default function AddExpenseScreen() {
       <View style={styles.recurringRow}>
         <Text style={styles.label}>Recurring</Text>
         <TouchableOpacity
-          style={[styles.toggleButton, isRecurring && styles.toggleButtonActive, transactionType === 'income' && styles.toggleButtonDisabled]}
+          style={[styles.toggleButton, isRecurring && styles.toggleButtonActive]}
           onPress={() => setIsRecurring((prev) => !prev)}
-          disabled={saving || isEditMode || transactionType === 'income'}
+          disabled={saving || isEditMode}
         >
           <Text style={[styles.toggleButtonText, isRecurring && styles.toggleButtonTextActive]}>
             {isRecurring ? 'On' : 'Off'}
           </Text>
         </TouchableOpacity>
       </View>
-      {transactionType === 'income' && (
-        <Text style={styles.incomeRecurringNote}>💡 Recurring income not yet supported</Text>
-      )}
       {isRecurring && !isEditMode && (
         <View style={styles.frequencyRow}>
           {(['daily', 'weekly', 'monthly'] as RecurrenceFrequency[]).map((freq) => (
@@ -447,15 +440,6 @@ const styles = StyleSheet.create({
   },
   toggleButtonTextActive: {
     color: '#fff',
-  },
-  toggleButtonDisabled: {
-    opacity: 0.5,
-  },
-  incomeRecurringNote: {
-    fontSize: 12,
-    color: '#999',
-    textAlign: 'center',
-    marginBottom: 12,
   },
   frequencyRow: {
     flexDirection: 'row',
