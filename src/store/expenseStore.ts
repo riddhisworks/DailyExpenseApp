@@ -14,7 +14,7 @@
 
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Expense, RecurringExpense, Budget } from '../types/expense';
+import { Expense, RecurringExpense, Budget, Category, TransactionType } from '../types/expense';
 
 // Store interface defining all state and actions
 export interface ExpenseStore {
@@ -23,6 +23,7 @@ export interface ExpenseStore {
   recurringExpenses: RecurringExpense[];
   recurringExclusions: string[];
   budgets: Budget[];
+  categories: Category[];
   lastCategory: string | null; // For auto-filling category field
   
   // Daily reminder settings
@@ -51,6 +52,14 @@ export interface ExpenseStore {
   getBudgetForCategory: (category: string) => Budget | undefined;
   calculateCategorySpent: (category: string, period: 'daily' | 'weekly' | 'monthly') => number;
   
+  // Category management actions
+  addCategory: (name: string, type: TransactionType) => Promise<void>;
+  updateCategory: (id: string, name: string) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
+  reorderCategories: (ids: string[]) => Promise<void>;
+  getCategoriesByType: (type: TransactionType) => Category[];
+  initializeDefaultCategories: () => Promise<void>;
+  
   // Daily reminder actions
   setReminderEnabled: (enabled: boolean) => Promise<void>; // Persist reminder toggle state
   setReminderTime: (hour: number, minute: number) => Promise<void>; // Persist reminder time
@@ -62,6 +71,7 @@ const EXPENSES_KEY = 'expenses';
 const RECURRING_EXPENSES_KEY = 'recurringExpenses';
 const RECURRING_EXCLUSIONS_KEY = 'recurringExclusions';
 const BUDGETS_KEY = 'budgets';
+const CATEGORIES_KEY = 'categories';
 const LAST_CATEGORY_KEY = 'lastCategory';
 const REMINDER_ENABLED_KEY = 'reminderEnabled';
 const REMINDER_TIME_KEY = 'reminderTime';
@@ -108,12 +118,44 @@ const occursOnDate = (recurring: RecurringExpense, date: Date): boolean => {
   }
 };
 
+// Default categories for expenses and income
+const DEFAULT_EXPENSE_CATEGORIES = ['Food', 'Transport', 'Shopping', 'Bills', 'Other'];
+const DEFAULT_INCOME_CATEGORIES = ['Salary', 'Freelance', 'Investment', 'Gift', 'Other'];
+
+const createDefaultCategories = (): Category[] => {
+  const now = Date.now();
+  const categories: Category[] = [];
+  
+  DEFAULT_EXPENSE_CATEGORIES.forEach((name, index) => {
+    categories.push({
+      id: `cat_exp_${index}`,
+      name,
+      type: 'expense',
+      order: index,
+      createdAt: now,
+    });
+  });
+  
+  DEFAULT_INCOME_CATEGORIES.forEach((name, index) => {
+    categories.push({
+      id: `cat_inc_${index}`,
+      name,
+      type: 'income',
+      order: index,
+      createdAt: now,
+    });
+  });
+  
+  return categories;
+};
+
 const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
   // Initial state
   expenses: [],
   recurringExpenses: [],
   recurringExclusions: [],
   budgets: [],
+  categories: createDefaultCategories(),
   lastCategory: null,
   reminderEnabled: false, // Reminder disabled by default (privacy-first)
   reminderTime: { hour: 20, minute: 0 }, // Default: 8:00 PM
@@ -167,6 +209,17 @@ const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
     // Restore budgets
     const budgetsData = await AsyncStorage.getItem(BUDGETS_KEY);
     if (budgetsData) set({ budgets: JSON.parse(budgetsData) });
+    
+    // Restore categories
+    const categoriesData = await AsyncStorage.getItem(CATEGORIES_KEY);
+    if (categoriesData) {
+      set({ categories: JSON.parse(categoriesData) });
+    } else {
+      // Initialize with defaults if no categories stored
+      const defaults = createDefaultCategories();
+      set({ categories: defaults });
+      await AsyncStorage.setItem(CATEGORIES_KEY, JSON.stringify(defaults));
+    }
     
     // Restore last used category
     const lastCat = await AsyncStorage.getItem(LAST_CATEGORY_KEY);
@@ -310,6 +363,61 @@ const expenseStoreCreator: StateCreator<ExpenseStore> = (set, get) => ({
         return isExpense && inCategory && inPeriod;
       })
       .reduce((sum, e) => sum + e.amount, 0);
+  },
+  
+  // Category management
+  addCategory: async (name: string, type: TransactionType) => {
+    const categories = get().categories;
+    const maxOrder = Math.max(0, ...categories.filter(c => c.type === type).map(c => c.order));
+    const newCategory: Category = {
+      id: `cat_${Date.now()}`,
+      name,
+      type,
+      order: maxOrder + 1,
+      createdAt: Date.now(),
+    };
+    const updated = [...categories, newCategory];
+    set({ categories: updated });
+    await AsyncStorage.setItem(CATEGORIES_KEY, JSON.stringify(updated));
+  },
+  
+  updateCategory: async (id: string, name: string) => {
+    const updated = get().categories.map(c => c.id === id ? { ...c, name } : c);
+    set({ categories: updated });
+    await AsyncStorage.setItem(CATEGORIES_KEY, JSON.stringify(updated));
+  },
+  
+  deleteCategory: async (id: string) => {
+    const updated = get().categories.filter(c => c.id !== id);
+    set({ categories: updated });
+    await AsyncStorage.setItem(CATEGORIES_KEY, JSON.stringify(updated));
+  },
+  
+  reorderCategories: async (ids: string[]) => {
+    const updated = get().categories.map(c => ({
+      ...c,
+      order: ids.indexOf(c.id),
+    })).sort((a, b) => a.order - b.order);
+    set({ categories: updated });
+    await AsyncStorage.setItem(CATEGORIES_KEY, JSON.stringify(updated));
+  },
+  
+  getCategoriesByType: (type: TransactionType) => {
+    return get().categories
+      .filter(c => c.type === type)
+      .sort((a, b) => a.order - b.order);
+  },
+  
+  initializeDefaultCategories: async () => {
+    const categories = get().categories;
+    // Only initialize if no custom categories exist (only defaults)
+    if (categories.length === DEFAULT_EXPENSE_CATEGORIES.length + DEFAULT_INCOME_CATEGORIES.length) {
+      return;
+    }
+    // Reset to defaults
+    const defaults = createDefaultCategories();
+    set({ categories: defaults });
+    await AsyncStorage.setItem(CATEGORIES_KEY, JSON.stringify(defaults));
   },
   
   setLastCategory: async (category: string) => {

@@ -21,7 +21,7 @@ const HeaderSettingsButton: React.FC<HeaderSettingsButtonProps> = ({ navigation 
 
 const styles = StyleSheet.create({
   headerIconButton: { marginLeft: 16 },
-  headerIconText: { fontSize: 22, color: '#444' },
+  headerIconText: { fontSize: 22, color: '#5FB390', fontFamily: 'SF Pro Display' },
 });
 
 export default HeaderSettingsButton;

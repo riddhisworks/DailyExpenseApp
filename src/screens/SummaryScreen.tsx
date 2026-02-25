@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Platform, useColorScheme } from 'react-native';
 import { useExpenseStore } from '../store/expenseStore';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { getTheme } from '../ui/theme/theme';
+import { useCompactLayout } from '../ui/theme/useResponsiveLayout';
 
-// Helper: get start of current month
 function getMonthStart(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1).getTime();
 }
@@ -18,11 +19,15 @@ function formatMonthYear(date: Date): string {
 }
 
 export default function SummaryScreen() {
+  const scheme = useColorScheme();
+  const theme = getTheme(scheme);
+  const { isCompactAndroid } = useCompactLayout();
+  const styles = React.useMemo(() => createStyles(isCompactAndroid), [isCompactAndroid]);
   const expenses = useExpenseStore((s) => s.expenses);
   const getRecurringExpensesForRange = useExpenseStore((s) => s.getRecurringExpensesForRange);
   const [selectedMonth, setSelectedMonth] = useState<Date>(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
-  
+
   const monthStart = getMonthStart(selectedMonth);
   const monthEnd = getMonthEnd(selectedMonth);
   const recurringInMonth = getRecurringExpensesForRange(monthStart, monthEnd);
@@ -30,7 +35,7 @@ export default function SummaryScreen() {
     ...expenses.filter((e) => e.createdAt >= monthStart && e.createdAt <= monthEnd),
     ...recurringInMonth,
   ];
-  
+
   const totalIncome = thisMonth
     .filter((e) => e.type === 'income')
     .reduce((sum, e) => sum + e.amount, 0);
@@ -67,28 +72,30 @@ export default function SummaryScreen() {
     }
   };
 
-  const isCurrentMonth = selectedMonth.getMonth() === new Date().getMonth() && 
+  const isCurrentMonth = selectedMonth.getMonth() === new Date().getMonth() &&
                          selectedMonth.getFullYear() === new Date().getFullYear();
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Monthly Summary</Text>
-      <View style={styles.monthSelector}>
-        <TouchableOpacity onPress={goToPreviousMonth} style={styles.monthArrow}>
-          <Text style={styles.monthArrowText}>‹</Text>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <Text style={[styles.title, { color: theme.colors.textPrimary }]}>Monthly Summary</Text>
+
+      <View style={[styles.monthSelector, { backgroundColor: theme.colors.card, borderRadius: theme.radius.xl }, theme.shadows.subtle]}>
+        <TouchableOpacity onPress={goToPreviousMonth} style={[styles.monthArrow, { backgroundColor: theme.colors.primaryLight }]}>
+          <Text style={[styles.monthArrowText, { color: theme.colors.primaryDark }]}>‹</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setShowDatePicker(true)} style={styles.monthButton}>
-          <Text style={styles.monthText}>{formatMonthYear(selectedMonth)}</Text>
+          <Text style={[styles.monthText, { color: theme.colors.textPrimary }]}>{formatMonthYear(selectedMonth)}</Text>
           <Text style={styles.calendarIcon}>📅</Text>
         </TouchableOpacity>
-        <TouchableOpacity 
-          onPress={goToNextMonth} 
-          style={[styles.monthArrow, isCurrentMonth && styles.monthArrowDisabled]}
+        <TouchableOpacity
+          onPress={goToNextMonth}
+          style={[styles.monthArrow, { backgroundColor: theme.colors.primaryLight }, isCurrentMonth && styles.monthArrowDisabled]}
           disabled={isCurrentMonth}
         >
-          <Text style={[styles.monthArrowText, isCurrentMonth && styles.monthArrowTextDisabled]}>›</Text>
+          <Text style={[styles.monthArrowText, { color: theme.colors.primaryDark }, isCurrentMonth && styles.monthArrowTextDisabled]}>›</Text>
         </TouchableOpacity>
       </View>
+
       {showDatePicker && (
         <DateTimePicker
           value={selectedMonth}
@@ -98,33 +105,35 @@ export default function SummaryScreen() {
           maximumDate={new Date()}
         />
       )}
-      <View style={styles.summaryBox}>
+
+      <View style={[styles.summaryBox, { backgroundColor: theme.colors.card, borderRadius: theme.radius.xl }, theme.shadows.subtle]}>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Income:</Text>
-          <Text style={styles.incomeText}>+₹{totalIncome.toFixed(2)}</Text>
+          <Text style={[styles.summaryLabel, { color: theme.colors.textSecondary }]}>Income</Text>
+          <Text style={[styles.incomeText, { color: theme.colors.success }]}>+₹{totalIncome.toFixed(2)}</Text>
         </View>
         <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Expenses:</Text>
-          <Text style={styles.expenseText}>₹{totalExpenses.toFixed(2)}</Text>
+          <Text style={[styles.summaryLabel, { color: theme.colors.textSecondary }]}>Expenses</Text>
+          <Text style={[styles.expenseText, { color: theme.colors.primaryDark }]}>₹{totalExpenses.toFixed(2)}</Text>
         </View>
-        <View style={[styles.summaryRow, styles.balanceRow]}>
-          <Text style={styles.balanceLabel}>Balance:</Text>
-          <Text style={[styles.balanceText, balance < 0 && styles.negativeBalance]}>
+        <View style={[styles.summaryRow, styles.balanceRow, { borderTopColor: theme.colors.divider }]}> 
+          <Text style={[styles.balanceLabel, { color: theme.colors.textPrimary }]}>Balance</Text>
+          <Text style={[styles.balanceText, { color: balance < 0 ? theme.colors.danger : theme.colors.success }]}>
             ₹{balance.toFixed(2)}
           </Text>
         </View>
       </View>
-      <Text style={styles.section}>Expenses by Category</Text>
+
+      <Text style={[styles.section, { color: theme.colors.textSecondary }]}>Expenses by Category</Text>
       {categoryList.length === 0 ? (
-        <Text style={styles.empty}>No expenses this month.</Text>
+        <Text style={[styles.empty, { color: theme.colors.textSecondary }]}>No expenses this month.</Text>
       ) : (
         <FlatList
           data={categoryList}
           keyExtractor={([cat]) => cat}
           renderItem={({ item: [cat, amt] }) => (
-            <View style={styles.row}>
-              <Text style={styles.cat}>{cat}</Text>
-              <Text style={styles.amt}>₹{amt.toFixed(2)}</Text>
+            <View style={[styles.row, { borderBottomColor: theme.colors.divider }]}> 
+              <Text style={[styles.cat, { color: theme.colors.textPrimary }]}>{cat}</Text>
+              <Text style={[styles.amt, { color: theme.colors.primaryDark }]}>₹{amt.toFixed(2)}</Text>
             </View>
           )}
         />
@@ -133,100 +142,34 @@ export default function SummaryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: '#fff' },
-  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 12, textAlign: 'center' },
+const createStyles = (compact: boolean) => StyleSheet.create({
+  container: { flex: 1, padding: compact ? 12 : 16 },
+  title: { fontSize: compact ? 22 : 24, fontWeight: '700', marginBottom: compact ? 10 : 12, fontFamily: 'SF Pro Display' },
   monthSelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    gap: 12,
-  },
-  monthButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f0f0f0',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 20,
-    gap: 8,
-  },
-  monthText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333',
-  },
-  calendarIcon: {
-    fontSize: 16,
-  },
-  monthArrow: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#f0f0f0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  monthArrowDisabled: {
-    backgroundColor: '#f8f8f8',
-  },
-  monthArrowText: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#007AFF',
-  },
-  monthArrowTextDisabled: {
-    color: '#ccc',
-  },
-  summaryBox: {
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-    padding: 16,
-    marginBottom: 20,
-  },
-  summaryRow: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: compact ? 12 : 16,
+    padding: compact ? 8 : 10,
   },
-  summaryLabel: {
-    fontSize: 16,
-    color: '#666',
-  },
-  incomeText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#34C759',
-  },
-  expenseText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#007AFF',
-  },
-  balanceRow: {
-    marginTop: 8,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#ddd',
-  },
-  balanceLabel: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#222',
-  },
-  balanceText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#34C759',
-  },
-  negativeBalance: {
-    color: '#FF3B30',
-  },
-  section: { fontWeight: 'bold', marginBottom: 8, fontSize: 16, color: '#444' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderColor: '#eee' },
-  cat: { fontSize: 16, color: '#222' },
-  amt: { fontWeight: 'bold', color: '#007AFF', fontSize: 16 },
-  empty: { textAlign: 'center', color: '#aaa', marginTop: 32, fontSize: 16 },
+  monthButton: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  monthText: { fontSize: compact ? 15 : 16, fontWeight: '600', fontFamily: 'SF Pro Display' },
+  calendarIcon: { fontSize: compact ? 14 : 16 },
+  monthArrow: { width: compact ? 32 : 36, height: compact ? 32 : 36, borderRadius: compact ? 16 : 18, alignItems: 'center', justifyContent: 'center' },
+  monthArrowDisabled: { opacity: 0.5 },
+  monthArrowText: { fontSize: compact ? 20 : 24, fontWeight: '700', fontFamily: 'SF Pro Display' },
+  monthArrowTextDisabled: { color: '#ccc' },
+  summaryBox: { padding: compact ? 12 : 16, marginBottom: compact ? 14 : 20 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: compact ? 6 : 8 },
+  summaryLabel: { fontSize: compact ? 14 : 15, fontFamily: 'SF Pro Display' },
+  incomeText: { fontSize: compact ? 16 : 18, fontWeight: '700', fontFamily: 'SF Pro Display' },
+  expenseText: { fontSize: compact ? 16 : 18, fontWeight: '700', fontFamily: 'SF Pro Display' },
+  balanceRow: { marginTop: compact ? 6 : 8, paddingTop: compact ? 10 : 12, borderTopWidth: 1 },
+  balanceLabel: { fontSize: compact ? 16 : 18, fontWeight: '700', fontFamily: 'SF Pro Display' },
+  balanceText: { fontSize: compact ? 18 : 20, fontWeight: '700', fontFamily: 'SF Pro Display' },
+  section: { fontWeight: '600', marginBottom: 8, fontSize: compact ? 13 : 14, fontFamily: 'SF Pro Display' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: compact ? 8 : 10, borderBottomWidth: 1 },
+  cat: { fontSize: compact ? 15 : 16, fontFamily: 'SF Pro Display' },
+  amt: { fontWeight: '700', fontSize: compact ? 15 : 16, fontFamily: 'SF Pro Display' },
+  empty: { textAlign: 'center', marginTop: compact ? 24 : 32, fontSize: compact ? 15 : 16, fontFamily: 'SF Pro Display' },
 });

@@ -91,6 +91,7 @@ export const notificationService = {
         body: 'Did you spend anything today?', // User-friendly, non-spammy message
         android: {
           channelId: CHANNEL_ID,
+          smallIcon: 'ic_stat_notification',
           pressAction: {
             id: 'default', // Opens app when notification tapped
           },

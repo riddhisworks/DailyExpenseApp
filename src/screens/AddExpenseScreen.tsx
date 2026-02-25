@@ -1,18 +1,26 @@
 
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, TextInput, StyleSheet, TouchableOpacity, Animated, Platform, Alert } from 'react-native';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, Animated, Platform, Alert, useColorScheme } from 'react-native';
+import { StyleProp, ViewStyle } from 'react-native';
 import { useExpenseStore } from '../store/expenseStore';
 import { Expense, RecurrenceFrequency, TransactionType } from '../types/expense';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../App';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { getTheme } from '../ui/theme/theme';
+import { useCompactLayout } from '../ui/theme/useResponsiveLayout';
 
-
-// Predefined categories for selection
-const expenseCategories = ['Food', 'Transport', 'Shopping', 'Bills', 'Other'];
-const incomeCategories = ['Salary', 'Freelance', 'Investment', 'Gift', 'Other'];
-
-const SaveButton = ({ onPress, disabled, isEditMode }: { onPress: () => void; disabled: boolean; isEditMode: boolean }) => {
+const SaveButton = ({
+  onPress,
+  disabled,
+  isEditMode,
+  buttonStyle,
+}: {
+  onPress: () => void;
+  disabled: boolean;
+  isEditMode: boolean;
+  buttonStyle?: StyleProp<ViewStyle>;
+}) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -34,7 +42,7 @@ const SaveButton = ({ onPress, disabled, isEditMode }: { onPress: () => void; di
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <TouchableOpacity
-        style={[styles.saveButton, disabled && styles.saveButtonDisabled]}
+        style={[styles.saveButton, buttonStyle, disabled && styles.saveButtonDisabled]}
         onPress={onPress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
@@ -49,20 +57,24 @@ const SaveButton = ({ onPress, disabled, isEditMode }: { onPress: () => void; di
   );
 };
 
-const DeleteButton = ({ onPress, isEditMode }: { onPress: () => void; isEditMode: boolean }) => {
+const DeleteButton = ({ onPress, isEditMode, buttonStyle }: { onPress: () => void; isEditMode: boolean; buttonStyle?: StyleProp<ViewStyle> }) => {
   if (!isEditMode) return null;
   return (
-    <TouchableOpacity style={styles.deleteButton} onPress={onPress}>
+    <TouchableOpacity style={[styles.deleteButton, buttonStyle]} onPress={onPress}>
       <Text style={styles.deleteButtonText}>Delete</Text>
     </TouchableOpacity>
   );
 };
 
 export default function AddExpenseScreen() {
+  const scheme = useColorScheme();
+  const theme = getTheme(scheme);
+  const { isCompactAndroid } = useCompactLayout();
   const addExpense = useExpenseStore((state) => state.addExpense);
   const addRecurringExpense = useExpenseStore((state) => state.addRecurringExpense);
   const updateExpense = useExpenseStore((state) => state.updateExpense);
   const deleteExpense = useExpenseStore((state) => state.deleteExpense);
+  const getCategoriesByType = useExpenseStore((state) => state.getCategoriesByType);
   const lastCategory = useExpenseStore((state) => state.lastCategory);
   const setLastCategory = useExpenseStore((state) => state.setLastCategory);
   const navigation = useNavigation();
@@ -72,7 +84,14 @@ export default function AddExpenseScreen() {
   const isEditMode = !!editingExpense;
 
   const [transactionType, setTransactionType] = useState<TransactionType>(editingExpense?.type || 'expense');
-  const categories = transactionType === 'income' ? incomeCategories : expenseCategories;
+  const dynamicCategories = useMemo(
+    () => getCategoriesByType(transactionType).map(c => c.name),
+    [getCategoriesByType, transactionType]
+  );
+  const categories = useMemo(
+    () => (dynamicCategories.length > 0 ? dynamicCategories : ['Other']),
+    [dynamicCategories]
+  );
   const [amount, setAmount] = useState(editingExpense?.amount.toString() || '');
   const [category, setCategory] = useState(editingExpense?.category || lastCategory || categories[0]);
   const [note, setNote] = useState(editingExpense?.note || '');
@@ -119,8 +138,10 @@ export default function AddExpenseScreen() {
 
   const borderColor = focusAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['#ccc', '#007AFF'],
+    outputRange: [theme.colors.divider, theme.colors.primary],
   });
+  const inactiveTabTextColor = { color: theme.colors.textSecondary };
+  const inactiveTextColor = { color: theme.colors.textPrimary };
 
   const formatDate = (date: Date): string => {
     const today = new Date();
@@ -226,14 +247,15 @@ export default function AddExpenseScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{isEditMode ? 'Edit Transaction' : 'Add Transaction'}</Text>
-      <View style={styles.typeToggle}>
+    <View style={[styles.container, isCompactAndroid && styles.containerCompact, { backgroundColor: theme.colors.background }]}> 
+      <Text style={[styles.title, isCompactAndroid && styles.titleCompact, { color: theme.colors.textPrimary }]}>{isEditMode ? 'Edit Transaction' : 'Add Transaction'}</Text>
+      <View style={[styles.typeToggle, { borderRadius: theme.radius.lg, borderColor: theme.colors.divider }]}>
         <TouchableOpacity
           style={[
             styles.typeButton,
             styles.typeButtonLeft,
-            transactionType === 'expense' && styles.typeButtonExpenseActive,
+            { backgroundColor: theme.colors.primaryLight },
+            transactionType === 'expense' && { backgroundColor: theme.colors.primary },
           ]}
           onPress={() => setTransactionType('expense')}
           disabled={saving}
@@ -241,6 +263,7 @@ export default function AddExpenseScreen() {
           <Text
             style={[
               styles.typeButtonText,
+              { color: theme.colors.textSecondary },
               transactionType === 'expense' && styles.typeButtonTextActive,
             ]}
           >
@@ -251,7 +274,8 @@ export default function AddExpenseScreen() {
           style={[
             styles.typeButton,
             styles.typeButtonRight,
-            transactionType === 'income' && styles.typeButtonIncomeActive,
+            { backgroundColor: theme.colors.primaryLight },
+            transactionType === 'income' && { backgroundColor: theme.colors.success },
           ]}
           onPress={() => setTransactionType('income')}
           disabled={saving}
@@ -259,6 +283,7 @@ export default function AddExpenseScreen() {
           <Text
             style={[
               styles.typeButtonText,
+              inactiveTabTextColor,
               transactionType === 'income' && styles.typeButtonTextActive,
             ]}
           >
@@ -266,11 +291,12 @@ export default function AddExpenseScreen() {
           </Text>
         </TouchableOpacity>
       </View>
-      <Animated.View style={[styles.inputContainer, { borderColor }]}>
+      <Animated.View style={[styles.inputContainer, isCompactAndroid && styles.inputContainerCompact, { borderColor }]}> 
         <TextInput
           ref={amountRef}
-          style={styles.input}
+          style={[styles.input, { color: theme.colors.textPrimary }]}
           placeholder="Amount"
+          placeholderTextColor={theme.colors.textSecondary}
           keyboardType="numeric"
           value={amount}
           onChangeText={setAmount}
@@ -281,14 +307,14 @@ export default function AddExpenseScreen() {
           onSubmitEditing={handleSubmit}
         />
       </Animated.View>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && <Text style={[styles.error, { color: theme.colors.danger }]}>{error}</Text>}
       <TouchableOpacity 
-        style={styles.dateRow} 
+        style={[styles.dateRow, isCompactAndroid && styles.dateRowCompact, { backgroundColor: theme.colors.card, borderRadius: theme.radius.lg }]} 
         onPress={() => setShowDatePicker(true)}
         disabled={saving}
       >
-        <Text style={styles.dateLabel}>Date</Text>
-        <Text style={styles.dateValue}>{formatDate(selectedDate)}</Text>
+        <Text style={[styles.dateLabel, { color: theme.colors.textSecondary }]}>Date</Text>
+        <Text style={[styles.dateValue, { color: theme.colors.primaryDark }]}>{formatDate(selectedDate)}</Text>
       </TouchableOpacity>
       {showDatePicker && (
         <DateTimePicker
@@ -299,14 +325,14 @@ export default function AddExpenseScreen() {
           maximumDate={new Date()}
         />
       )}
-      <View style={styles.recurringRow}>
-        <Text style={styles.label}>Recurring</Text>
+      <View style={[styles.recurringRow, isCompactAndroid && styles.recurringRowCompact]}>
+        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>Recurring</Text>
         <TouchableOpacity
-          style={[styles.toggleButton, isRecurring && styles.toggleButtonActive]}
+          style={[styles.toggleButton, { borderRadius: theme.radius.pill, backgroundColor: theme.colors.primaryLight }, isRecurring && { backgroundColor: theme.colors.primary }]}
           onPress={() => setIsRecurring((prev) => !prev)}
           disabled={saving || isEditMode}
         >
-          <Text style={[styles.toggleButtonText, isRecurring && styles.toggleButtonTextActive]}>
+          <Text style={[styles.toggleButtonText, isRecurring ? styles.typeButtonTextActive : inactiveTextColor]}>
             {isRecurring ? 'On' : 'Off'}
           </Text>
         </TouchableOpacity>
@@ -320,13 +346,14 @@ export default function AddExpenseScreen() {
               disabled={saving}
               style={[
                 styles.frequencyButton,
-                recurrence === freq && styles.frequencyButtonSelected,
+                { borderRadius: theme.radius.pill, backgroundColor: theme.colors.primaryLight },
+                recurrence === freq && { backgroundColor: theme.colors.primary },
               ]}
             >
               <Text
                 style={[
                   styles.frequencyText,
-                  recurrence === freq && styles.frequencyTextSelected,
+                  recurrence === freq ? styles.typeButtonTextActive : inactiveTextColor,
                 ]}
               >
                 {freq.charAt(0).toUpperCase() + freq.slice(1)}
@@ -335,7 +362,7 @@ export default function AddExpenseScreen() {
           ))}
         </View>
       )}
-      <Text style={styles.label}>Category</Text>
+      <Text style={[styles.label, { color: theme.colors.textSecondary }]}>Category</Text>
       <View style={styles.categoryRow}>
         {categories.map((cat) => (
           <TouchableOpacity
@@ -344,12 +371,14 @@ export default function AddExpenseScreen() {
             disabled={saving}
             style={[
               styles.categoryButton,
-              cat === category && styles.categoryButtonSelected,
+              { borderRadius: theme.radius.pill, borderColor: theme.colors.divider, backgroundColor: theme.colors.primaryLight },
+              cat === category && { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
             ]}
           >
             <Text
               style={[
                 styles.categoryButtonText,
+                { color: theme.colors.textPrimary },
                 cat === category && styles.categoryButtonTextSelected,
               ]}
             >
@@ -359,53 +388,56 @@ export default function AddExpenseScreen() {
         ))}
       </View>
       <TextInput
-        style={styles.input}
+        style={[styles.input, isCompactAndroid && styles.inputCompact, styles.borderedInput, { borderColor: theme.colors.divider, borderRadius: theme.radius.lg, color: theme.colors.textPrimary }]}
         placeholder="Note (optional)"
+        placeholderTextColor={theme.colors.textSecondary}
         value={note}
         onChangeText={setNote}
         editable={!saving}
       />
-      <SaveButton onPress={handleSubmit} disabled={saving} isEditMode={isEditMode} />
-      <DeleteButton onPress={handleDelete} isEditMode={isEditMode} />
+      <SaveButton
+        onPress={handleSubmit}
+        disabled={saving}
+        isEditMode={isEditMode}
+        buttonStyle={{ backgroundColor: saving ? theme.colors.divider : theme.colors.primary, borderRadius: theme.radius.lg }}
+      />
+      <DeleteButton
+        onPress={handleDelete}
+        isEditMode={isEditMode}
+        buttonStyle={{ backgroundColor: theme.colors.danger, borderRadius: theme.radius.lg }}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: '#fff' },
-  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, textAlign: 'center' },
+  container: { flex: 1, padding: 16 },
+  containerCompact: { padding: 12 },
+  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 16, textAlign: 'center', fontFamily: 'SF Pro Display' },
+  titleCompact: { fontSize: 21, marginBottom: 12 },
   typeToggle: {
     flexDirection: 'row',
     marginBottom: 16,
-    borderRadius: 8,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#ddd',
   },
   typeButton: {
     flex: 1,
     paddingVertical: 12,
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
   },
   typeButtonLeft: {
     borderRightWidth: 0.5,
-    borderRightColor: '#ddd',
+    borderRightColor: '#e0e0e0',
   },
   typeButtonRight: {
     borderLeftWidth: 0.5,
-    borderLeftColor: '#ddd',
-  },
-  typeButtonExpenseActive: {
-    backgroundColor: '#007AFF',
-  },
-  typeButtonIncomeActive: {
-    backgroundColor: '#34C759',
+    borderLeftColor: '#e0e0e0',
   },
   typeButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#666',
+    fontFamily: 'SF Pro Display',
   },
   typeButtonTextActive: {
     color: '#fff',
@@ -415,9 +447,15 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     marginBottom: 12,
   },
+  inputContainerCompact: { marginBottom: 10 },
   input: { 
     padding: 10,
     fontSize: 16,
+    fontFamily: 'SF Pro Display',
+  },
+  inputCompact: { paddingVertical: 8, fontSize: 14 },
+  borderedInput: {
+    borderWidth: 1,
   },
   recurringRow: {
     flexDirection: 'row',
@@ -425,21 +463,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
+  recurringRowCompact: { marginBottom: 10 },
   toggleButton: {
     paddingVertical: 6,
     paddingHorizontal: 16,
-    borderRadius: 16,
-    backgroundColor: '#f0f0f0',
-  },
-  toggleButtonActive: {
-    backgroundColor: '#007AFF',
   },
   toggleButtonText: {
     fontWeight: '600',
-    color: '#444',
-  },
-  toggleButtonTextActive: {
-    color: '#fff',
+    fontFamily: 'SF Pro Display',
   },
   frequencyRow: {
     flexDirection: 'row',
@@ -449,19 +480,11 @@ const styles = StyleSheet.create({
   frequencyButton: {
     paddingVertical: 6,
     paddingHorizontal: 10,
-    borderRadius: 14,
-    backgroundColor: '#f0f0f0',
-  },
-  frequencyButtonSelected: {
-    backgroundColor: '#007AFF',
   },
   frequencyText: {
-    color: '#444',
     fontWeight: '600',
     fontSize: 12,
-  },
-  frequencyTextSelected: {
-    color: '#fff',
+    fontFamily: 'SF Pro Display',
   },
   dateRow: {
     flexDirection: 'row',
@@ -469,61 +492,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 16,
-    backgroundColor: '#f8f9fa',
-    borderRadius: 6,
     marginBottom: 12,
   },
+  dateRowCompact: { paddingVertical: 10, paddingHorizontal: 12, marginBottom: 10 },
   dateLabel: {
     fontSize: 16,
-    color: '#666',
     fontWeight: '500',
+    fontFamily: 'SF Pro Display',
   },
   dateValue: {
     fontSize: 16,
-    color: '#007AFF',
     fontWeight: '600',
+    fontFamily: 'SF Pro Display',
   },
-  label: { fontWeight: 'bold', marginBottom: 8 },
+  label: { fontWeight: 'bold', marginBottom: 8, fontFamily: 'SF Pro Display' },
   categoryRow: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12, gap: 8 },
   categoryButton: {
     paddingVertical: 8,
     paddingHorizontal: 16,
-    borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#ccc',
-    backgroundColor: '#f5f5f5',
-  },
-  categoryButtonSelected: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+    borderColor: '#e0e0e0',
   },
   categoryButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    fontFamily: 'SF Pro Display',
   },
   categoryButtonTextSelected: {
     color: '#fff',
   },
   saveButton: {
-    backgroundColor: '#007AFF',
     paddingVertical: 14,
-    borderRadius: 8,
     alignItems: 'center',
     marginTop: 8,
   },
   saveButtonDisabled: {
-    backgroundColor: '#b0d4ff',
+    opacity: 0.7,
   },
   saveButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+    fontFamily: 'SF Pro Display',
   },
   deleteButton: {
-    backgroundColor: '#FF3B30',
     paddingVertical: 12,
-    borderRadius: 8,
     alignItems: 'center',
     marginTop: 8,
   },
@@ -531,6 +544,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+    fontFamily: 'SF Pro Display',
   },
-  error: { color: '#f44', marginBottom: 8, textAlign: 'center' },
+  error: { marginBottom: 8, textAlign: 'center', fontFamily: 'SF Pro Display' },
 });

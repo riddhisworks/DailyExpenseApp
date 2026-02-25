@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
+import { useCompactLayout } from '../ui/theme/useResponsiveLayout';
 
 export default function SplashScreen() {
+  const { isCompactAndroid } = useCompactLayout();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.3)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
@@ -33,13 +35,14 @@ return (
     <Animated.View
       style={[
         styles.iconContainer,
+        isCompactAndroid && styles.iconContainerCompact,
         {
           opacity: fadeAnim,
           transform: [{ scale: scaleAnim }],
         },
       ]}
     >
-      <Text style={styles.icon}>💰</Text>
+      <Text style={[styles.icon, isCompactAndroid && styles.iconCompact]}>💰</Text>
     </Animated.View>
     <Animated.View
       style={{
@@ -47,8 +50,8 @@ return (
         transform: [{ translateY: slideAnim }],
       }}
     >
-        <Text style={styles.title}>Spendary</Text>
-        <Text style={styles.subtitle}>Track expenses, stay smart</Text>
+        <Text style={[styles.title, isCompactAndroid && styles.titleCompact]}>Spendary</Text>
+        <Text style={[styles.subtitle, isCompactAndroid && styles.subtitleCompact]}>Track expenses, stay smart</Text>
       </Animated.View>
     </View>
   );
@@ -64,9 +67,11 @@ const styles = StyleSheet.create({
   iconContainer: {
     marginBottom: 30,
   },
+  iconContainerCompact: { marginBottom: 20 },
   icon: {
     fontSize: 100,
   },
+  iconCompact: { fontSize: 84 },
   title: {
     fontSize: 42,
     fontWeight: 'bold',
@@ -75,10 +80,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     letterSpacing: 1,
   },
+  titleCompact: { fontSize: 34, marginBottom: 6 },
   subtitle: {
     fontSize: 16,
     color: '#E8F4FF',
     textAlign: 'center',
     letterSpacing: 0.5,
   },
+  subtitleCompact: { fontSize: 14 },
 });

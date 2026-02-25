@@ -6,6 +6,14 @@ export type RecurrenceFrequency = 'daily' | 'weekly' | 'monthly';
 
 export type BudgetPeriod = 'daily' | 'weekly' | 'monthly';
 
+export type Category = {
+  id: string;
+  name: string;
+  type: TransactionType; // 'expense' or 'income'
+  order: number; // For custom ordering
+  createdAt: number;
+};
+
 export type RecurringExpense = {
   id: string;
   amount: number;

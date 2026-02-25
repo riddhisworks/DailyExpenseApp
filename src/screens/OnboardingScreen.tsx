@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCompactLayout } from '../ui/theme/useResponsiveLayout';
 
 interface OnboardingScreenProps {
   onComplete: () => void;
@@ -41,6 +42,7 @@ const slides = [
 ];
 
 export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
+  const { isCompactAndroid } = useCompactLayout();
   const [currentPage, setCurrentPage] = useState(0);
   const pagerRef = useRef<PagerView>(null);
   const progressAnim = useRef(new Animated.Value(0)).current;
@@ -72,10 +74,10 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isCompactAndroid && styles.containerCompact]}>
       {currentPage < slides.length - 1 && (
-        <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
-          <Text style={styles.skipText}>Skip</Text>
+        <TouchableOpacity style={[styles.skipButton, isCompactAndroid && styles.skipButtonCompact]} onPress={handleSkip}>
+          <Text style={[styles.skipText, isCompactAndroid && styles.skipTextCompact]}>Skip</Text>
         </TouchableOpacity>
       )}
 
@@ -86,17 +88,17 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
         onPageSelected={handlePageSelected}
       >
           {slides.map((slide, _index) => (
-          <View key={slide.id} style={styles.slide}>
-            <View style={styles.iconContainer}>
-              <Text style={styles.icon}>{slide.icon}</Text>
+          <View key={slide.id} style={[styles.slide, isCompactAndroid && styles.slideCompact]}>
+            <View style={[styles.iconContainer, isCompactAndroid && styles.iconContainerCompact]}>
+              <Text style={[styles.icon, isCompactAndroid && styles.iconCompact]}>{slide.icon}</Text>
             </View>
-            <Text style={styles.title}>{slide.title}</Text>
-            <Text style={styles.description}>{slide.description}</Text>
+            <Text style={[styles.title, isCompactAndroid && styles.titleCompact]}>{slide.title}</Text>
+            <Text style={[styles.description, isCompactAndroid && styles.descriptionCompact]}>{slide.description}</Text>
           </View>
         ))}
       </PagerView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, isCompactAndroid && styles.footerCompact]}>
         <View style={styles.pagination}>
           {slides.map((_, index) => (
             <View
@@ -110,12 +112,12 @@ export default function OnboardingScreen({ onComplete }: OnboardingScreenProps) 
         </View>
 
         {currentPage === slides.length - 1 ? (
-          <TouchableOpacity style={styles.button} onPress={handleGetStarted}>
-            <Text style={styles.buttonText}>Get Started</Text>
+          <TouchableOpacity style={[styles.button, isCompactAndroid && styles.buttonCompact]} onPress={handleGetStarted}>
+            <Text style={[styles.buttonText, isCompactAndroid && styles.buttonTextCompact]}>Get Started</Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity style={styles.button} onPress={handleNext}>
-            <Text style={styles.buttonText}>Next</Text>
+          <TouchableOpacity style={[styles.button, isCompactAndroid && styles.buttonCompact]} onPress={handleNext}>
+            <Text style={[styles.buttonText, isCompactAndroid && styles.buttonTextCompact]}>Next</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -128,6 +130,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+  containerCompact: {
+    paddingTop: 6,
+  },
   skipButton: {
     position: 'absolute',
     top: 50,
@@ -135,11 +140,13 @@ const styles = StyleSheet.create({
     zIndex: 10,
     padding: 10,
   },
+  skipButtonCompact: { top: 36, right: 14, padding: 8 },
   skipText: {
     fontSize: 16,
     color: '#4A90E2',
     fontWeight: '600',
   },
+  skipTextCompact: { fontSize: 14 },
   pagerView: {
     flex: 1,
   },
@@ -149,12 +156,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 40,
   },
+  slideCompact: { paddingHorizontal: 24 },
   iconContainer: {
     marginBottom: 40,
   },
+  iconContainerCompact: { marginBottom: 24 },
   icon: {
     fontSize: 120,
   },
+  iconCompact: { fontSize: 92 },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
@@ -162,6 +172,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 16,
   },
+  titleCompact: { fontSize: 24, marginBottom: 10 },
   description: {
     fontSize: 16,
     color: '#666666',
@@ -169,10 +180,12 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     paddingHorizontal: 20,
   },
+  descriptionCompact: { fontSize: 14, lineHeight: 20, paddingHorizontal: 10 },
   footer: {
     paddingHorizontal: 40,
     paddingBottom: 50,
   },
+  footerCompact: { paddingHorizontal: 22, paddingBottom: 30 },
   pagination: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -195,9 +208,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
   },
+  buttonCompact: { paddingVertical: 13, borderRadius: 10 },
   buttonText: {
     color: '#FFFFFF',
     fontSize: 18,
     fontWeight: 'bold',
   },
+  buttonTextCompact: { fontSize: 16 },
 });
