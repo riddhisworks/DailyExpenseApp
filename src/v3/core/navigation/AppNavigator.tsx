@@ -29,6 +29,13 @@ export function AppNavigator() {
         headerShown: false,
         tabBarActiveTintColor: '#00BFA5',
         tabBarInactiveTintColor: '#9CA3AF',
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+        },
+        tabBarItemStyle: {
+          paddingBottom: 4,
+        },
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
           height: 60,

@@ -1,6 +1,10 @@
+export type IncomeSourceType = 'salary' | 'side-income' | 'bonus';
+
 export type IncomeEntry = {
   id: string;
+  source: IncomeSourceType;
   amount: number;
+  creditedOn: number;
   category: string;
   date: number;
   notes?: string;
