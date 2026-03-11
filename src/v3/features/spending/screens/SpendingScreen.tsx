@@ -1,10 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -13,49 +12,78 @@ import ScreenContainer from '../../../components/ScreenContainer';
 import { useTheme } from '../../../core/theme/ThemeProvider';
 import { useFinanceStore } from '../../../state/useFinanceStore';
 import type { FixedCommitment, FlexibleSpendingEntry } from '../../../domain/models/financial';
+import SpendingList from '../components/SpendingList';
+import AddSpendingSheet from '../components/AddSpendingSheet';
+import AddCommitmentSheet from '../components/AddCommitmentSheet';
+import { useMonthlySpending } from '../hooks/useMonthlySpending';
 
 export default function SpendingScreen() {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [showAddSpending, setShowAddSpending] = useState(false);
+  const [showAddCommitment, setShowAddCommitment] = useState(false);
+  const [editingSpending, setEditingSpending] = useState<FlexibleSpendingEntry | null>(null);
+  const [editingCommitment, setEditingCommitment] = useState<FixedCommitment | null>(null);
+
   const commitments = useFinanceStore((state) => state.commitments);
   const flexibleSpendings = useFinanceStore((state) => state.flexibleSpendings);
+  const deleteFlexibleSpending = useFinanceStore((state) => state.deleteFlexibleSpending);
+  const deleteCommitment = useFinanceStore((state) => state.deleteCommitment);
+
+  const {
+    totalSpent,
+    monthlyFlexibleSpendings,
+    monthlyCommitments,
+  } = useMonthlySpending(selectedMonth);
 
   const monthYear = useMemo(
     () =>
-      new Date().toLocaleDateString('en-US', {
+      selectedMonth.toLocaleDateString('en-US', {
         month: 'long',
         year: 'numeric',
       }),
-    [],
+    [selectedMonth],
   );
 
   const fixedTotal = useMemo(
-    () => commitments.reduce((sum, item) => sum + (item.amount || 0), 0),
-    [commitments],
+    () => monthlyCommitments.reduce((sum, item) => sum + (item.amount || 0), 0),
+    [monthlyCommitments],
   );
   const flexTotal = useMemo(
-    () => flexibleSpendings.reduce((sum, item) => sum + (item.amount || 0), 0),
-    [flexibleSpendings],
+    () => monthlyFlexibleSpendings.reduce((sum, item) => sum + (item.amount || 0), 0),
+    [monthlyFlexibleSpendings],
   );
-  const totalSpent = fixedTotal + flexTotal;
+
+  const hasItems = monthlyCommitments.length > 0 || monthlyFlexibleSpendings.length > 0;
 
   const formatCurrency = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
-  const formatShortDate = (timestamp: number) =>
-    new Date(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-  const getCommitmentName = (item: FixedCommitment) => {
-    const withName = item as FixedCommitment & { name?: string };
-    return withName.name || item.category;
+  const moveMonth = (step: number) => {
+    const next = new Date(selectedMonth);
+    next.setMonth(next.getMonth() + step);
+    setSelectedMonth(new Date(next.getFullYear(), next.getMonth(), 1));
   };
 
-  const getDueDay = (item: FixedCommitment) => {
-    const withDueDay = item as FixedCommitment & { dueDay?: number };
-    if (typeof withDueDay.dueDay === 'number') {
-      return withDueDay.dueDay;
-    }
-    const date = new Date(item.date);
-    return Number.isNaN(date.getTime()) ? 1 : date.getDate();
+  const confirmDelete = (onDelete: () => void) => {
+    Alert.alert('Delete this expense?', '', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: onDelete },
+    ]);
+  };
+
+  const openAddFlexible = () => {
+    setEditingSpending(null);
+    setShowAddSpending(true);
+  };
+
+  const openAddCommitment = () => {
+    setEditingCommitment(null);
+    setShowAddCommitment(true);
   };
 
   const onFabPress = () => {
@@ -67,10 +95,10 @@ export default function SpendingScreen() {
         },
         (buttonIndex) => {
           if (buttonIndex === 1) {
-            console.log('Add Fixed Commitment');
+            openAddCommitment();
           }
           if (buttonIndex === 2) {
-            console.log('Add Flexible Spending');
+            openAddFlexible();
           }
         },
       );
@@ -80,11 +108,11 @@ export default function SpendingScreen() {
     Alert.alert('Add Spending', 'Choose an option', [
       {
         text: 'Add Fixed Commitment',
-        onPress: () => console.log('Add Fixed Commitment'),
+        onPress: openAddCommitment,
       },
       {
         text: 'Add Flexible Spending',
-        onPress: () => console.log('Add Flexible Spending'),
+        onPress: openAddFlexible,
       },
       { text: 'Cancel', style: 'cancel' },
     ]);
@@ -93,10 +121,19 @@ export default function SpendingScreen() {
   return (
     <ScreenContainer>
       <View style={styles.container}>
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.content}>
           <View style={styles.headerRow}>
             <Text style={styles.title}>Spending</Text>
+          </View>
+
+          <View style={styles.monthSelectorRow}>
+            <Pressable style={styles.monthNavButton} onPress={() => moveMonth(-1)}>
+              <Text style={styles.monthNavText}>‹</Text>
+            </Pressable>
             <Text style={styles.monthText}>{monthYear}</Text>
+            <Pressable style={styles.monthNavButton} onPress={() => moveMonth(1)}>
+              <Text style={styles.monthNavText}>›</Text>
+            </Pressable>
           </View>
 
           <View style={styles.summaryCard}>
@@ -116,56 +153,83 @@ export default function SpendingScreen() {
             </View>
           </View>
 
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Fixed Commitments</Text>
-              <Pressable onPress={() => console.log('Add Fixed Commitment')} style={styles.plusButton}>
-                <Text style={styles.plusButtonText}>+</Text>
+          {!hasItems ? (
+            <View style={styles.emptyStateWrap}>
+              <Text style={styles.emptyStateText}>Track your first expense 💸</Text>
+              <Pressable style={styles.addExpenseButton} onPress={openAddFlexible}>
+                <Text style={styles.addExpenseButtonText}>Add Expense</Text>
               </Pressable>
             </View>
-            {commitments.length === 0 ? (
-              <Text style={styles.emptyText}>No fixed commitments yet</Text>
-            ) : (
-              commitments.map((item) => (
-                <View key={item.id} style={styles.itemCard}>
-                  <View style={styles.itemRow}>
-                    <Text style={styles.itemTitle}>{getCommitmentName(item)}</Text>
-                    <Text style={styles.itemAmount}>{formatCurrency(item.amount || 0)}</Text>
-                  </View>
-                  <Text style={styles.itemSubText}>{item.category}</Text>
-                  <Text style={styles.itemHintText}>Due day {getDueDay(item)}</Text>
-                </View>
-              ))
-            )}
-          </View>
+          ) : (
+            <View style={styles.listsWrap}>
+              <SpendingList
+                sectionTitle="Flexible Spending"
+                emptyMessage="No spending recorded yet"
+                onAddPress={openAddFlexible}
+                items={monthlyFlexibleSpendings.map((item) => ({
+                  id: item.id,
+                  title: item.category,
+                  amount: item.amount,
+                  date: item.date,
+                  category: item.category,
+                  notes: item.notes,
+                }))}
+                onEditPress={(item) => {
+                  const target = flexibleSpendings.find((entry) => entry.id === item.id) || null;
+                  setEditingSpending(target);
+                  setShowAddSpending(true);
+                }}
+                onDeletePress={(item) =>
+                  confirmDelete(() => deleteFlexibleSpending(item.id))
+                }
+              />
 
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Flexible Spending</Text>
-              <Pressable onPress={() => console.log('Add Flexible Spending')} style={styles.plusButton}>
-                <Text style={styles.plusButtonText}>+</Text>
-              </Pressable>
+              <SpendingList
+                sectionTitle="Fixed Commitments"
+                emptyMessage="No fixed commitments yet"
+                onAddPress={openAddCommitment}
+                items={monthlyCommitments.map((item) => ({
+                  id: item.id,
+                  title: item.name || item.category,
+                  amount: item.amount,
+                  date: item.date,
+                  category: item.category,
+                  notes: item.notes,
+                }))}
+                onEditPress={(item) => {
+                  const target = commitments.find((entry) => entry.id === item.id) || null;
+                  setEditingCommitment(target);
+                  setShowAddCommitment(true);
+                }}
+                onDeletePress={(item) =>
+                  confirmDelete(() => deleteCommitment(item.id))
+                }
+              />
             </View>
-            {flexibleSpendings.length === 0 ? (
-              <Text style={styles.emptyText}>No spending recorded yet</Text>
-            ) : (
-              flexibleSpendings.map((item: FlexibleSpendingEntry) => (
-                <View key={item.id} style={styles.itemCard}>
-                  <View style={styles.itemRow}>
-                    <Text style={styles.itemTitle}>{item.category}</Text>
-                    <Text style={styles.itemAmount}>{formatCurrency(item.amount || 0)}</Text>
-                  </View>
-                  <Text style={styles.itemSubText}>{formatShortDate(item.date)}</Text>
-                  {item.notes ? <Text style={styles.itemHintText}>{item.notes}</Text> : null}
-                </View>
-              ))
-            )}
-          </View>
-        </ScrollView>
+          )}
+        </View>
 
         <Pressable style={styles.fab} onPress={onFabPress}>
           <Text style={styles.fabText}>+</Text>
         </Pressable>
+
+        <AddSpendingSheet
+          visible={showAddSpending}
+          onClose={() => {
+            setShowAddSpending(false);
+            setEditingSpending(null);
+          }}
+          editingItem={editingSpending}
+        />
+
+        <AddCommitmentSheet
+          visible={showAddCommitment}
+          onClose={() => {
+            setShowAddCommitment(false);
+            setEditingCommitment(null);
+          }}
+          editingItem={editingCommitment}
+        />
       </View>
     </ScreenContainer>
   );
@@ -177,24 +241,42 @@ const createStyles = (theme: ReturnType<typeof useTheme>) =>
       flex: 1,
     },
     content: {
+      flex: 1,
       padding: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl + theme.spacing.lg,
       gap: theme.spacing.md,
     },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
+      justifyContent: 'flex-start',
     },
     title: {
-      fontSize: theme.font.xxl,
-      fontWeight: theme.fontWeight.bold,
       color: theme.colors.textPrimary,
+      ...theme.typography.title,
+    },
+    monthSelectorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      alignSelf: 'flex-start',
+      gap: theme.spacing.sm,
+    },
+    monthNavButton: {
+      width: 28,
+      height: 28,
+      borderRadius: theme.radius.full,
+      backgroundColor: theme.colors.primaryLight,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    monthNavText: {
+      color: theme.colors.primary,
+      ...theme.typography.sectionTitle,
+      lineHeight: theme.font.lg,
     },
     monthText: {
-      fontSize: theme.font.md,
       color: theme.colors.textSecondary,
-      fontWeight: theme.fontWeight.medium,
+      ...theme.typography.bodyMedium,
     },
     summaryCard: {
       backgroundColor: theme.colors.surface,
@@ -210,97 +292,53 @@ const createStyles = (theme: ReturnType<typeof useTheme>) =>
       alignItems: 'center',
     },
     summaryLabel: {
-      fontSize: theme.font.md,
       color: theme.colors.textPrimary,
-      fontWeight: theme.fontWeight.medium,
+      ...theme.typography.bodyMedium,
     },
     summaryValueDanger: {
-      fontSize: theme.font.md,
       color: theme.colors.danger,
-      fontWeight: theme.fontWeight.semibold,
+      ...theme.typography.bodyMedium,
     },
     divider: {
       height: 1,
       backgroundColor: theme.colors.divider,
     },
     summaryTotalLabel: {
-      fontSize: theme.font.lg,
       color: theme.colors.textPrimary,
-      fontWeight: theme.fontWeight.bold,
+      ...theme.typography.sectionTitle,
     },
     summaryTotalValue: {
-      fontSize: theme.font.lg,
       color: theme.colors.danger,
-      fontWeight: theme.fontWeight.bold,
+      ...theme.typography.sectionTitle,
     },
-    section: {
-      gap: theme.spacing.sm,
-    },
-    sectionHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-    },
-    sectionTitle: {
-      fontSize: theme.font.lg,
-      color: theme.colors.textPrimary,
-      fontWeight: theme.fontWeight.bold,
-    },
-    plusButton: {
-      width: 28,
-      height: 28,
-      borderRadius: theme.radius.full,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.colors.primaryLight,
-    },
-    plusButtonText: {
-      fontSize: theme.font.xl,
-      color: theme.colors.primary,
-      fontWeight: theme.fontWeight.bold,
-      lineHeight: theme.font.xl,
-    },
-    itemCard: {
+    emptyStateWrap: {
       backgroundColor: theme.colors.surface,
-      borderRadius: theme.radius.md,
       borderWidth: 1,
       borderColor: theme.colors.border,
-      padding: theme.spacing.md,
-      gap: theme.spacing.xs,
-    },
-    itemRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
+      borderRadius: theme.radius.md,
+      padding: theme.spacing.lg,
       alignItems: 'center',
+      justifyContent: 'center',
+      gap: theme.spacing.md,
     },
-    itemTitle: {
-      fontSize: theme.font.md,
-      color: theme.colors.textPrimary,
-      fontWeight: theme.fontWeight.bold,
-      flex: 1,
-      marginRight: theme.spacing.sm,
-    },
-    itemAmount: {
-      fontSize: theme.font.md,
-      color: theme.colors.danger,
-      fontWeight: theme.fontWeight.semibold,
-    },
-    itemSubText: {
-      fontSize: theme.font.sm,
+    emptyStateText: {
       color: theme.colors.textSecondary,
-      fontWeight: theme.fontWeight.medium,
-    },
-    itemHintText: {
-      fontSize: theme.font.sm,
-      color: theme.colors.textHint,
-      fontWeight: theme.fontWeight.regular,
-    },
-    emptyText: {
+      ...theme.typography.body,
       textAlign: 'center',
-      color: theme.colors.textSecondary,
-      fontSize: theme.font.md,
-      fontWeight: theme.fontWeight.medium,
-      paddingVertical: theme.spacing.md,
+    },
+    addExpenseButton: {
+      backgroundColor: theme.colors.primary,
+      borderRadius: theme.radius.md,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+    },
+    addExpenseButtonText: {
+      color: theme.colors.surface,
+      ...theme.typography.bodyMedium,
+    },
+    listsWrap: {
+      flex: 1,
+      gap: theme.spacing.md,
     },
     fab: {
       position: 'absolute',
@@ -315,8 +353,7 @@ const createStyles = (theme: ReturnType<typeof useTheme>) =>
     },
     fabText: {
       color: theme.colors.surface,
-      fontSize: theme.font.xxxl,
-      fontWeight: theme.fontWeight.bold,
+      ...theme.typography.title,
       lineHeight: theme.font.xxxl,
     },
   });

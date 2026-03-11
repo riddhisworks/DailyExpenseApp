@@ -12,8 +12,10 @@ export type IncomeEntry = {
 
 export type FixedCommitment = {
   id: string;
+  name?: string;
   amount: number;
   category: string;
+  dueDay?: number;
   date: number;
   notes?: string;
 };

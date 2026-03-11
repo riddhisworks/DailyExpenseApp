@@ -26,4 +26,12 @@ export const tokens = {
     semibold: '600' as const,
     bold: '700' as const,
   },
+  typography: {
+    title: { fontSize: 24, fontWeight: '700' as const },
+    sectionTitle: { fontSize: 17, fontWeight: '700' as const },
+    body: { fontSize: 15, fontWeight: '400' as const },
+    bodyMedium: { fontSize: 15, fontWeight: '500' as const },
+    caption: { fontSize: 13, fontWeight: '400' as const },
+    captionMedium: { fontSize: 13, fontWeight: '500' as const },
+  },
 };
