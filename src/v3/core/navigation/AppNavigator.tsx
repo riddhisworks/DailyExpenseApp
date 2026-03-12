@@ -5,7 +5,7 @@ import type { RootTabParamList } from './types';
 import DashboardScreen from '../../features/dashboard/screens/DashboardScreen';
 import SpendingScreen from '../../features/spending/screens/SpendingScreen';
 import WealthScreen from '../../features/wealth/screens/WealthScreen';
-import HealthScreen from '../../features/health/screens/HealthScreen';
+import HealthScoreScreen from '../../features/health/screens/HealthScoreScreen';
 import MoreScreen from '../../features/more/screens/MoreScreen';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
@@ -50,7 +50,7 @@ export function AppNavigator() {
       <Tab.Screen name="Home" component={DashboardScreen} />
       <Tab.Screen name="Spending" component={SpendingScreen} />
       <Tab.Screen name="Wealth" component={WealthScreen} />
-      <Tab.Screen name="Health" component={HealthScreen} />
+      <Tab.Screen name="Health" component={HealthScoreScreen} />
       <Tab.Screen name="More" component={MoreScreen} />
     </Tab.Navigator>
   );

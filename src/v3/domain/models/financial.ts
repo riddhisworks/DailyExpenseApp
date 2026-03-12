@@ -30,6 +30,12 @@ export type FlexibleSpendingEntry = {
 
 export type EmiLoan = {
   id: string;
+  lenderName?: string;
+  principal?: number;
+  outstandingPrincipal?: number;
+  monthlyEmi?: number;
+  totalInstallments?: number;
+  paidInstallments?: number;
   amount: number;
   category: string;
   date: number;
@@ -38,6 +44,10 @@ export type EmiLoan = {
 
 export type LoanGiven = {
   id: string;
+  borrowerName?: string;
+  principal?: number;
+  issueDate?: number;
+  expectedReturnOn?: number;
   amount: number;
   category: string;
   date: number;
@@ -46,6 +56,10 @@ export type LoanGiven = {
 
 export type InvestmentAsset = {
   id: string;
+  name?: string;
+  type?: string;
+  investedAmount?: number;
+  currentValue?: number;
   amount: number;
   category: string;
   date: number;
