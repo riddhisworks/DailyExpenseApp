@@ -107,7 +107,7 @@ jobs:
           echo "EOF" >> $GITHUB_OUTPUT
 
       - name: 📦 Download Android artifact
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v8
         with:
           name: production-aab-${{ github.ref_name }}
           path: ./artifacts/android
