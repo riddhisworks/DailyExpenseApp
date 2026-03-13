@@ -142,7 +142,7 @@ jobs:
     steps:
       - name: 📢 Send Slack notification
         if: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
-        uses: slackapi/slack-github-action@v1
+        uses: slackapi/slack-github-action@v3
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
           payload: |
@@ -168,7 +168,7 @@ jobs:
     steps:
       - name: 📢 Send Slack alert
         if: ${{ secrets.SLACK_WEBHOOK_URL != '' }}
-        uses: slackapi/slack-github-action@v1
+        uses: slackapi/slack-github-action@v3
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
           payload: |
